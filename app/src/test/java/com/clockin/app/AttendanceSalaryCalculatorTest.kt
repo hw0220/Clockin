@@ -340,8 +340,8 @@ class AttendanceSalaryCalculatorTest {
         assertEquals(0.0, stats.weekendOvertimeHours, 0.01)
         assertEquals(0.0, stats.holidayOvertimeHours, 0.01)
         assertEquals(3.5, stats.totalOvertimeHours, 0.01)
-        // 6.0 (sat) + 5.0 (hol) + 12.5 (wd: 13.5h span - 1h lunch) = 23.5h
-        assertEquals(23.5, stats.totalWorkHours, 0.01)
+        // 6.0 (sat) + 5.0 (hol) + 11.5 (wd: 8.0h regular + 3.5h OT) = 22.5h
+        assertEquals(22.5, stats.totalWorkHours, 0.01)
 
         val est = AttendanceSalaryCalculator.calculateSalaryEstimate(1, listOf(satEval, holEval, wdEval), ignore51Salary)
         assertEquals(3.5, est.weekdayOtHours, 0.01)
@@ -362,5 +362,34 @@ class AttendanceSalaryCalculatorTest {
         )
         assertEquals(0.0, noWindowEval.overtimeHours, 0.01)
         assertEquals(0.0, noWindowEval.estimatedOvertimePay, 0.01)
+    }
+
+    @Test
+    fun workdayWorkHoursEqualsRegularShiftPlusOvertimeHours() {
+        val bugShift = shift.copy(
+            startHour = 9,
+            startMinute = 0,
+            endHour = 18,
+            endMinute = 0,
+            restPeriods = listOf(TimeRange(12, 30, 13, 30), TimeRange(18, 0, 18, 30)),
+            overtimeThresholdMinutes = 15,
+            overtimeWindowEnabled = true,
+            overtimePeriods = listOf(TimeRange(18, 30, 23, 59))
+        )
+        val record = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 29), // Tuesday
+            clockInTime = LocalTime.of(8, 56, 0),
+            clockOutTime = LocalTime.of(21, 7, 0),
+            recordType = RecordType.WORK
+        )
+        val eval = AttendanceSalaryCalculator.evaluateRecord(
+            record = record,
+            shift = bugShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 30)
+        )
+
+        assertEquals(2.5, eval.overtimeHours, 0.01)
+        assertEquals(10.5, eval.workHours, 0.01)
     }
 }

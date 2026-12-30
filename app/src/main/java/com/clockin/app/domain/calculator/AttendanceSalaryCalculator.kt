@@ -211,13 +211,18 @@ object AttendanceSalaryCalculator {
             if (diff > 0) diff else 0
         } else 0
 
-        val workHours = if (clockIn != null && clockOut != null) {
+        val regularWorkHours = if (clockIn != null && clockOut != null) {
             val inMin = toMinutesOfDay(clockIn)
             val outMin = toMinutesOfDay(clockOut)
-            val totalMins = max(0, outMin - inMin)
-            val restDeduct = overlapMinutes(inMin, outMin, mergedRest)
-            val adjustedMins = max(0, totalMins - restDeduct)
-            roundOneDecimal(adjustedMins / 60.0)
+            val shiftStartMin = shift.startHour * 60 + shift.startMinute
+            val shiftEndMin = shift.endHour * 60 + shift.endMinute
+            val effStart = max(inMin, shiftStartMin)
+            val effEnd = min(outMin, shiftEndMin)
+            if (effEnd > effStart) {
+                val span = effEnd - effStart
+                val restInShift = overlapMinutes(effStart, effEnd, mergedRest)
+                roundOneDecimal(max(0, span - restInShift) / 60.0)
+            } else 0.0
         } else 0.0
 
         val useOvertimeWindow = shift.overtimeWindowEnabled && shift.overtimePeriods.isNotEmpty()
@@ -245,6 +250,8 @@ object AttendanceSalaryCalculator {
             val rate = salary.effectiveOvertimeHourlyRate(rawOtRateType, inOvertimeWindow = inOvertimeWindow)
             Triple(rawOtHours, rawOtRateType, rawOtHours * rate)
         }
+
+        val workHours = roundOneDecimal(regularWorkHours + otHours)
 
         val isMissingPunch = (clockIn != null && clockOut == null && record.date.isBefore(today)) ||
             (clockIn == null && clockOut != null)
