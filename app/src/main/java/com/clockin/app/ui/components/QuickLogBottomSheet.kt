@@ -1,0 +1,267 @@
+package com.clockin.app.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.clockin.app.domain.model.AttendanceRecord
+import com.clockin.app.domain.model.OvertimeRateType
+import com.clockin.app.domain.model.RecordType
+import java.time.LocalDate
+import java.time.LocalTime
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun QuickLogBottomSheet(
+    targetDate: LocalDate,
+    existingRecord: AttendanceRecord?,
+    onDismiss: () -> Unit,
+    onSave: (AttendanceRecord) -> Unit,
+    onDelete: ((LocalDate) -> Unit)? = null
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var recordType by remember(existingRecord) {
+        mutableStateOf(existingRecord?.recordType ?: RecordType.WORK)
+    }
+    var inTimeText by remember(existingRecord) {
+        mutableStateOf(existingRecord?.clockInTime?.formatHm() ?: "09:00")
+    }
+    var outTimeText by remember(existingRecord) {
+        mutableStateOf(existingRecord?.clockOutTime?.formatHm() ?: "18:00")
+    }
+    var overtimeHoursText by remember(existingRecord) {
+        mutableStateOf(
+            if ((existingRecord?.manualOvertimeHours ?: 0.0) > 0.0) {
+                existingRecord!!.manualOvertimeHours.toString()
+            } else ""
+        )
+    }
+    var overtimeRateType by remember(existingRecord) {
+        mutableStateOf(existingRecord?.overtimeRateType ?: OvertimeRateType.NONE)
+    }
+    var note by remember(existingRecord) {
+        mutableStateOf(existingRecord?.note ?: "")
+    }
+    var validationError by remember { mutableStateOf<String?>(null) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "本地补录 / 考勤编辑",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${targetDate}（${targetDate.chineseWeekday()}）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (existingRecord != null && onDelete != null) {
+                    TextButton(onClick = { onDelete(targetDate) }) {
+                        Text("删除记录", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+
+            // Record Type Chips
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("记录类型", style = MaterialTheme.typography.labelMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    RecordType.entries.forEach { type ->
+                        FilterChip(
+                            selected = recordType == type,
+                            onClick = {
+                                recordType = type
+                                if (type == RecordType.OVERTIME_ONLY && overtimeRateType == OvertimeRateType.NONE) {
+                                    overtimeRateType = OvertimeRateType.WEEKEND
+                                }
+                            },
+                            label = { Text(type.label) }
+                        )
+                    }
+                }
+            }
+
+            // Punch Times (shown for WORK and OVERTIME_ONLY)
+            if (recordType == RecordType.WORK || recordType == RecordType.OVERTIME_ONLY) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = inTimeText,
+                        onValueChange = { inTimeText = it },
+                        label = { Text("上班时间 (HH:mm)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = outTimeText,
+                        onValueChange = { outTimeText = it },
+                        label = { Text("下班时间 (HH:mm)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // Overtime Settings
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("加班倍率与手动时长（留空则按打卡时间自动算）", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OvertimeRateType.entries.forEach { rate ->
+                            val label = if (rate == OvertimeRateType.NONE) {
+                                "自动/无"
+                            } else {
+                                "${rate.label} ${rate.defaultMultiplier}x"
+                            }
+                            FilterChip(
+                                selected = overtimeRateType == rate,
+                                onClick = { overtimeRateType = rate },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = overtimeHoursText,
+                        onValueChange = { overtimeHoursText = it },
+                        label = { Text("手动加班小时数（可选，如 2.5）") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text("备注说明（可选）") },
+                placeholder = { Text("例如：版本上线加班 / 带薪年假 / 漏打卡补录") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (validationError != null) {
+                Text(
+                    text = validationError!!,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("取消")
+                }
+                Button(
+                    onClick = {
+                        val isLeave = recordType == RecordType.PAID_LEAVE || recordType == RecordType.UNPAID_LEAVE
+                        val parsedIn = if (isLeave || inTimeText.isBlank()) null else parseLocalTimeOrNull(inTimeText)
+                        val parsedOut = if (isLeave || outTimeText.isBlank()) null else parseLocalTimeOrNull(outTimeText)
+                        if (!isLeave && inTimeText.isNotBlank() && parsedIn == null) {
+                            validationError = "上班时间格式错误，请输入如 09:00"
+                            return@Button
+                        }
+                        if (!isLeave && outTimeText.isNotBlank() && parsedOut == null) {
+                            validationError = "下班时间格式错误，请输入如 18:30"
+                            return@Button
+                        }
+                        val otHours = overtimeHoursText.trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                        validationError = null
+                        onSave(
+                            AttendanceRecord(
+                                date = targetDate,
+                                clockInTime = parsedIn,
+                                clockOutTime = parsedOut,
+                                recordType = recordType,
+                                manualOvertimeHours = otHours,
+                                overtimeRateType = overtimeRateType,
+                                note = note.trim()
+                            )
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("保存本地记录")
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+}
+
+private fun parseLocalTimeOrNull(input: String): LocalTime? {
+    val clean = input.trim().replace("：", ":")
+    return runCatching {
+        val parts = clean.split(":")
+        when (parts.size) {
+            2 -> LocalTime.of(parts[0].toInt(), parts[1].toInt(), 0)
+            3 -> LocalTime.of(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
+            else -> null
+        }
+    }.getOrNull()
+}
