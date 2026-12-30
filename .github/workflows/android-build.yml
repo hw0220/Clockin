@@ -3,9 +3,23 @@ name: Android Cloud Build (Debug APK)
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: '发布 APK 到 GitHub Releases'
+        type: boolean
+        default: true
+      release_tag:
+        description: 'Release 标签名（留空则自动使用 versionName，如 v1.0.0）'
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -38,3 +52,58 @@ jobs:
           name: clockin-android-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 30
+
+      - name: Publish APK to GitHub Releases
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && (inputs.publish_release == true || inputs.publish_release == 'true'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+
+          VERSION_NAME=$(grep -E '^\s*versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -E '^\s*versionCode\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
+
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_RELEASE_TAG}" ]; then
+            RELEASE_TAG="${INPUT_RELEASE_TAG}"
+          else
+            RELEASE_TAG="v${VERSION_NAME}"
+          fi
+
+          SOURCE_APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          APK_NAME="Clockin-${RELEASE_TAG}-debug.apk"
+          cp "${SOURCE_APK}" "${APK_NAME}"
+
+          APK_SHA256=$(sha256sum "${APK_NAME}" | awk '{print $1}')
+          SHORT_SHA="${GITHUB_SHA:0:8}"
+
+          cat <<EOF > release-notes.md
+          ## 考勤打卡（单机版）Android APP ${RELEASE_TAG}
+
+          ### 安装包信息
+          - **文件名**：\`${APK_NAME}\`
+          - **包名**：\`com.clockin.app\`
+          - **版本号**：\`${VERSION_NAME}\`（\`versionCode = ${VERSION_CODE}\`）
+          - **对应提交**：\`${SHORT_SHA}\`
+          - **系统要求**：Android 8.0+（API 26 及以上）
+          - **构建类型**：Debug APK（已通过单元测试与 APK 签名校验）
+          - **SHA-256**：\`${APK_SHA256}\`
+
+          ### 安装说明
+          直接点击下方 **Assets** 中的 \`${APK_NAME}\` 下载到安卓手机并安装（如系统提示「未知来源应用」，允许安装即可）。
+          EOF
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" "${APK_NAME}" --clobber
+            gh release edit "${RELEASE_TAG}" \
+              --title "${RELEASE_TAG} - 考勤打卡 Android 安装包" \
+              --notes-file release-notes.md
+          else
+            gh release create "${RELEASE_TAG}" "${APK_NAME}" \
+              --target "${GITHUB_SHA}" \
+              --title "${RELEASE_TAG} - 考勤打卡 Android 安装包" \
+              --notes-file release-notes.md
+          fi
+
