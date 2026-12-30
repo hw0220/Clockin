@@ -220,11 +220,11 @@ class ClockInViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun saveShiftConfig(config: ShiftConfig) {
+    fun saveShiftConfig(config: ShiftConfig, toastMessage: String = "班次规则已保存") {
         viewModelScope.launch {
             repository.updateShift(config)
             WidgetUpdater.updateAllWidgets(appContext)
-            _toastEvents.tryEmit("班次规则已保存")
+            _toastEvents.tryEmit(toastMessage)
         }
     }
 

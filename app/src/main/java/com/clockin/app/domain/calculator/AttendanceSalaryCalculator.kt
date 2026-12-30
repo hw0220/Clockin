@@ -15,6 +15,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 object AttendanceSalaryCalculator {
@@ -22,11 +23,69 @@ object AttendanceSalaryCalculator {
     fun isWeekend(date: LocalDate): Boolean =
         date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
 
+    fun isRestDay(date: LocalDate, shift: ShiftConfig): Boolean =
+        shift.isRestDay(date)
+
     fun multiplierFor(type: OvertimeRateType, config: SalaryConfig): Double = when (type) {
         OvertimeRateType.NONE -> 0.0
         OvertimeRateType.WEEKDAY -> config.weekdayMultiplier
         OvertimeRateType.WEEKEND -> config.weekendMultiplier
         OvertimeRateType.HOLIDAY -> config.holidayMultiplier
+    }
+
+    fun overlapMinutes(startMin: Int, endMin: Int, intervals: List<Pair<Int, Int>>): Int {
+        if (endMin <= startMin || intervals.isEmpty()) return 0
+        var sum = 0
+        for ((s, e) in intervals) {
+            val os = max(startMin, s)
+            val oe = min(endMin, e)
+            if (oe > os) sum += (oe - os)
+        }
+        return sum
+    }
+
+    fun subtractIntervals(
+        base: List<Pair<Int, Int>>,
+        sub: List<Pair<Int, Int>>
+    ): List<Pair<Int, Int>> {
+        if (base.isEmpty() || sub.isEmpty()) return base
+        var result = base
+        for ((ss, se) in sub) {
+            val next = mutableListOf<Pair<Int, Int>>()
+            for ((a, b) in result) {
+                if (se <= a || ss >= b) {
+                    next.add(a to b)
+                } else {
+                    if (ss > a) next.add(a to ss)
+                    if (se < b) next.add(se to b)
+                }
+            }
+            result = next
+        }
+        return result
+    }
+
+    fun calculateWorkdayOvertimeMinutes(
+        clockIn: LocalTime?,
+        clockOut: LocalTime?,
+        shift: ShiftConfig
+    ): Int {
+        if (clockOut == null) return 0
+        val mergedRest = ShiftConfig.mergeValidRanges(shift.restPeriods)
+        val outMin = toMinutesOfDay(clockOut)
+
+        return if (shift.overtimeWindowEnabled && shift.overtimePeriods.isNotEmpty()) {
+            val inMin = clockIn?.let { toMinutesOfDay(it) } ?: return 0
+            if (outMin <= inMin) return 0
+            val mergedOt = ShiftConfig.mergeValidRanges(shift.overtimePeriods)
+            val cleanOt = subtractIntervals(mergedOt, mergedRest)
+            overlapMinutes(inMin, outMin, cleanOt)
+        } else {
+            val shiftEndMin = shift.endHour * 60 + shift.endMinute
+            if (outMin <= shiftEndMin) return 0
+            val cleanAfterEnd = subtractIntervals(listOf(shiftEndMin to outMin), mergedRest)
+            cleanAfterEnd.sumOf { it.second - it.first }
+        }
     }
 
     fun evaluateRecord(
@@ -53,26 +112,32 @@ object AttendanceSalaryCalculator {
             )
         }
 
-        val weekend = isWeekend(record.date)
+        val restDay = isRestDay(record.date, shift)
+        val mergedRest = ShiftConfig.mergeValidRanges(shift.restPeriods)
         val clockIn = record.clockInTime
         val clockOut = record.clockOutTime
 
-        // Weekend or pure overtime-only log
-        if (record.recordType == RecordType.OVERTIME_ONLY || (weekend && (clockIn != null || record.manualOvertimeHours > 0.0))) {
+        // Non-workday (rest day) or pure overtime-only log
+        if (record.recordType == RecordType.OVERTIME_ONLY || (restDay && (clockIn != null || record.manualOvertimeHours > 0.0))) {
             val rawHours = when {
                 record.manualOvertimeHours > 0.0 -> record.manualOvertimeHours
                 clockIn != null && clockOut != null -> {
-                    val mins = max(0L, Duration.between(clockIn, clockOut).toMinutes())
-                    roundHalfHour(mins / 60.0)
+                    val inMin = toMinutesOfDay(clockIn)
+                    val outMin = toMinutesOfDay(clockOut)
+                    val rawSpan = max(0, outMin - inMin)
+                    val restDeduct = overlapMinutes(inMin, outMin, mergedRest)
+                    val netMins = max(0, rawSpan - restDeduct)
+                    roundHalfHour(netMins / 60.0)
                 }
                 else -> 0.0
             }
             val rateType = when {
                 record.overtimeRateType != OvertimeRateType.NONE -> record.overtimeRateType
-                weekend -> OvertimeRateType.WEEKEND
+                restDay -> OvertimeRateType.WEEKEND
                 else -> OvertimeRateType.WEEKDAY
             }
-            val pay = rawHours * salary.hourlyRate * multiplierFor(rateType, salary)
+            val otHourlyRate = salary.effectiveOvertimeHourlyRate(rateType, inOvertimeWindow = false)
+            val pay = rawHours * otHourlyRate
             return EvaluatedAttendance(
                 record = record,
                 status = DayStatus.OVERTIME,
@@ -87,7 +152,7 @@ object AttendanceSalaryCalculator {
             )
         }
 
-        // Regular weekday work attendance
+        // Regular workday attendance
         val lateMin = if (clockIn != null) {
             val diff = Duration.between(shift.startTime, clockIn).toMinutes().toInt()
             if (diff > shift.flexibleLateMinutes) diff else 0
@@ -99,20 +164,18 @@ object AttendanceSalaryCalculator {
         } else 0
 
         val workHours = if (clockIn != null && clockOut != null) {
-            val totalMins = max(0L, Duration.between(clockIn, clockOut).toMinutes())
-            val adjustedMins = if (totalMins > shift.lunchBreakMinutes + 180) {
-                totalMins - shift.lunchBreakMinutes
-            } else {
-                totalMins
-            }
+            val inMin = toMinutesOfDay(clockIn)
+            val outMin = toMinutesOfDay(clockOut)
+            val totalMins = max(0, outMin - inMin)
+            val restDeduct = overlapMinutes(inMin, outMin, mergedRest)
+            val adjustedMins = max(0, totalMins - restDeduct)
             roundOneDecimal(adjustedMins / 60.0)
         } else 0.0
 
-        val autoOtHours = if (clockOut != null) {
-            val extraMins = Duration.between(shift.endTime, clockOut).toMinutes()
-            if (extraMins >= shift.overtimeThresholdMinutes) {
-                roundHalfHour(extraMins / 60.0)
-            } else 0.0
+        val useOvertimeWindow = shift.overtimeWindowEnabled && shift.overtimePeriods.isNotEmpty()
+        val autoOtMins = calculateWorkdayOvertimeMinutes(clockIn, clockOut, shift)
+        val autoOtHours = if (autoOtMins >= shift.overtimeThresholdMinutes) {
+            roundHalfHour(autoOtMins / 60.0)
         } else 0.0
 
         val otHours = if (record.manualOvertimeHours > 0.0) record.manualOvertimeHours else autoOtHours
@@ -121,7 +184,9 @@ object AttendanceSalaryCalculator {
             record.overtimeRateType != OvertimeRateType.NONE -> record.overtimeRateType
             else -> OvertimeRateType.WEEKDAY
         }
-        val otPay = otHours * salary.hourlyRate * multiplierFor(otRateType, salary)
+        val inOvertimeWindow = useOvertimeWindow && otRateType == OvertimeRateType.WEEKDAY && record.manualOvertimeHours <= 0.0
+        val otHourlyRate = salary.effectiveOvertimeHourlyRate(otRateType, inOvertimeWindow = inOvertimeWindow)
+        val otPay = otHours * otHourlyRate
 
         val isMissingPunch = (clockIn != null && clockOut == null && record.date.isBefore(today)) ||
             (clockIn == null && clockOut != null)
@@ -170,7 +235,7 @@ object AttendanceSalaryCalculator {
         var cursor = startDate
         val effectiveEnd = if (endDate.isAfter(today)) today else endDate
         while (!cursor.isAfter(effectiveEnd)) {
-            if (!isWeekend(cursor)) expectedWorkDays++
+            if (!isRestDay(cursor, shift)) expectedWorkDays++
             cursor = cursor.plusDays(1)
         }
 
@@ -254,9 +319,21 @@ object AttendanceSalaryCalculator {
             evaluatedList.filter { it.effectiveOvertimeRate == OvertimeRateType.HOLIDAY }.sumOf { it.overtimeHours }
         )
 
-        val wdPay = (wdHours * hourly * salary.weekdayMultiplier).roundToInt().toDouble()
-        val wePay = (weHours * hourly * salary.weekendMultiplier).roundToInt().toDouble()
-        val hdPay = (hdHours * hourly * salary.holidayMultiplier).roundToInt().toDouble()
+        val wdPay = evaluatedList
+            .filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKDAY }
+            .sumOf { it.estimatedOvertimePay }
+            .roundToInt()
+            .toDouble()
+        val wePay = evaluatedList
+            .filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKEND }
+            .sumOf { it.estimatedOvertimePay }
+            .roundToInt()
+            .toDouble()
+        val hdPay = evaluatedList
+            .filter { it.effectiveOvertimeRate == OvertimeRateType.HOLIDAY }
+            .sumOf { it.estimatedOvertimePay }
+            .roundToInt()
+            .toDouble()
         val totalOtPay = wdPay + wePay + hdPay
         val totalOtHours = roundOneDecimal(wdHours + weHours + hdHours)
 
@@ -282,6 +359,8 @@ object AttendanceSalaryCalculator {
             estimatedTotal = estimatedTotal
         )
     }
+
+    private fun toMinutesOfDay(time: LocalTime): Int = time.hour * 60 + time.minute
 
     private fun averageTimeString(times: List<LocalTime>): String {
         if (times.isEmpty()) return "--:--"

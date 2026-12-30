@@ -171,7 +171,7 @@ fun CalendarScreen(
                                 val eval = monthRecordsMap[date]
                                 val isSel = date == selectedDate
                                 val isToday = date == today
-                                val isWeekend = AttendanceSalaryCalculator.isWeekend(date)
+                                val isRestDay = settings.shift.isRestDay(date)
 
                                 val dotColor = when (eval?.status) {
                                     DayStatus.NORMAL -> ext.green
@@ -188,7 +188,7 @@ fun CalendarScreen(
                                     eval?.status == DayStatus.LEAVE -> "休假"
                                     eval?.status == DayStatus.MISSING -> "漏卡"
                                     eval?.status == DayStatus.LATE -> "迟到"
-                                    isWeekend -> "休"
+                                    isRestDay -> "休"
                                     else -> ""
                                 }
 
@@ -215,7 +215,7 @@ fun CalendarScreen(
                                         fontWeight = FontWeight.Bold,
                                         color = when {
                                             isSel -> Color.White
-                                            isWeekend -> ext.textMuted
+                                            isRestDay -> ext.textMuted
                                             else -> MaterialTheme.colorScheme.onSurface
                                         }
                                     )
@@ -261,7 +261,7 @@ fun CalendarScreen(
         // Selected Day Detail Card
         ClockInCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
             val status = selectedEval?.status
-                ?: if (AttendanceSalaryCalculator.isWeekend(selectedDate)) DayStatus.REST
+                ?: if (settings.shift.isRestDay(selectedDate)) DayStatus.REST
                 else if (selectedDate.isAfter(today)) DayStatus.FUTURE
                 else DayStatus.REST
             val (fg, bg) = statusColors(status)
