@@ -143,13 +143,13 @@ fun ClockInScreen(
             }
         }
         !hasIn -> "班次 ${settings.shift.formattedRange} · 本地极速记录"
-        hasOut -> "今日已完成上下班打卡 · 工时 ${AttendanceSalaryCalculator.formatHours(todayEvaluated?.workHours ?: 0.0)}h"
+        hasOut -> "今日已完成上下班打卡 · 工时 ${AttendanceSalaryCalculator.formatDuration(todayEvaluated?.workHours ?: 0.0)}"
         isOvertimeNow -> {
             val estHours = if (isRestDay) {
-                val mins = Duration.between(record?.clockInTime ?: nowTime, nowTime).toMinutes().coerceAtLeast(0L)
-                (mins / 30L) * 0.5
+                val mins = Duration.between(record?.clockInTime ?: nowTime, nowTime).toMinutes().coerceAtLeast(0L).toInt()
+                AttendanceSalaryCalculator.floorStepMinutes(mins, settings.shift.overtimeStepMinutes) / 60.0
             } else {
-                (liveWorkdayOtMins / 30) * 0.5
+                AttendanceSalaryCalculator.floorStepMinutes(liveWorkdayOtMins, settings.shift.overtimeStepMinutes) / 60.0
             }
             val otType = if (isRestDay) com.clockin.app.domain.model.OvertimeRateType.WEEKEND else com.clockin.app.domain.model.OvertimeRateType.WEEKDAY
             val inWindow = !isRestDay && settings.shift.overtimeWindowEnabled && settings.shift.overtimePeriods.isNotEmpty()
@@ -247,7 +247,7 @@ fun ClockInScreen(
                         else -> ext.amberSoft
                     },
                     subText = if (hasOut) {
-                        "工时 ${AttendanceSalaryCalculator.formatHours(todayEvaluated?.workHours ?: 0.0)}h"
+                        "工时 ${AttendanceSalaryCalculator.formatDuration(todayEvaluated?.workHours ?: 0.0)}"
                     } else {
                         "预计 ${settings.shift.endTime.formatHm()} 下班"
                     },
@@ -368,7 +368,7 @@ fun ClockInScreen(
                         }
                         Column {
                             Text(
-                                text = "本月已累计加班 ${AttendanceSalaryCalculator.formatHours(monthSalaryEstimate.totalOtHours)}h",
+                                text = "本月已累计加班 ${AttendanceSalaryCalculator.formatDuration(monthSalaryEstimate.totalOtHours)}",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold
                             )

@@ -54,6 +54,7 @@ data class ShiftConfig(
     val restPeriods: List<TimeRange> = DEFAULT_REST_PERIODS,
     val flexibleLateMinutes: Int = 15,
     val overtimeThresholdMinutes: Int = 30,
+    val overtimeStepMinutes: Int = 15,
     val overtimeWindowEnabled: Boolean = false,
     val overtimePeriods: List<TimeRange> = DEFAULT_OVERTIME_PERIODS,
     val workdays: Set<Int> = DEFAULT_WORKDAYS
@@ -77,11 +78,14 @@ data class ShiftConfig(
         }
 
     val formattedOvertimeWindowSummary: String
-        get() = if (!overtimeWindowEnabled || overtimePeriods.isEmpty()) {
-            "未限定时间段（下班后超起算分钟计加班）"
-        } else {
-            val ranges = overtimePeriods.joinToString("、") { it.formatted }
-            "已启用 · $ranges"
+        get() {
+            val stepText = "满${overtimeStepMinutes}分去余"
+            return if (!overtimeWindowEnabled || overtimePeriods.isEmpty()) {
+                "未限定时段 · $stepText"
+            } else {
+                val ranges = overtimePeriods.joinToString("、") { it.formatted }
+                "已启用 · $ranges · $stepText"
+            }
         }
 
     val formattedWorkdaysSummary: String
@@ -105,6 +109,10 @@ data class ShiftConfig(
         val DEFAULT_REST_PERIODS: List<TimeRange> = listOf(TimeRange(12, 0, 13, 0))
         val DEFAULT_OVERTIME_PERIODS: List<TimeRange> = listOf(TimeRange(18, 30, 22, 0))
         val DEFAULT_WORKDAYS: Set<Int> = setOf(1, 2, 3, 4, 5)
+        val VALID_OVERTIME_STEPS: List<Int> = listOf(1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60)
+
+        fun isValidOvertimeStep(stepMinutes: Int): Boolean =
+            stepMinutes in 1..60 && 60 % stepMinutes == 0
 
         fun dayLabel(isoDay: Int): String = when (isoDay) {
             1 -> "周一"

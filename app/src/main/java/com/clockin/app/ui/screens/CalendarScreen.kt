@@ -330,7 +330,7 @@ fun CalendarScreen(
                 ) {
                     Text("当日有效工时", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
                     Text(
-                        text = "${AttendanceSalaryCalculator.formatHours(selectedEval?.workHours ?: 0.0)} 小时",
+                        text = AttendanceSalaryCalculator.formatDuration(selectedEval?.workHours ?: 0.0),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary

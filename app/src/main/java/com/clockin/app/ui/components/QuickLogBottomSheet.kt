@@ -54,11 +54,11 @@ fun QuickLogBottomSheet(
     var recordType by remember(existingRecord) {
         mutableStateOf(existingRecord?.recordType ?: RecordType.WORK)
     }
-    var inTimeText by remember(existingRecord) {
-        mutableStateOf(existingRecord?.clockInTime?.formatHm() ?: "09:00")
+    var inTimeDigits by remember(existingRecord) {
+        mutableStateOf(existingRecord?.clockInTime?.toFourDigits() ?: "0900")
     }
-    var outTimeText by remember(existingRecord) {
-        mutableStateOf(existingRecord?.clockOutTime?.formatHm() ?: "18:00")
+    var outTimeDigits by remember(existingRecord) {
+        mutableStateOf(existingRecord?.clockOutTime?.toFourDigits() ?: "1800")
     }
     var overtimeHoursText by remember(existingRecord) {
         mutableStateOf(
@@ -140,18 +140,20 @@ fun QuickLogBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedTextField(
-                        value = inTimeText,
-                        onValueChange = { inTimeText = it },
-                        label = { Text("上班时间 (HH:mm)") },
-                        singleLine = true,
+                    FourDigitTimeField(
+                        label = "上班时间 (4位数字)",
+                        digits = inTimeDigits,
+                        onDigitsChange = { inTimeDigits = it },
+                        placeholder = "如 0856",
+                        allowBlank = true,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
-                        value = outTimeText,
-                        onValueChange = { outTimeText = it },
-                        label = { Text("下班时间 (HH:mm)") },
-                        singleLine = true,
+                    FourDigitTimeField(
+                        label = "下班时间 (4位数字)",
+                        digits = outTimeDigits,
+                        onDigitsChange = { outTimeDigits = it },
+                        placeholder = "如 2107",
+                        allowBlank = true,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -219,14 +221,14 @@ fun QuickLogBottomSheet(
                 Button(
                     onClick = {
                         val isLeave = recordType == RecordType.PAID_LEAVE || recordType == RecordType.UNPAID_LEAVE
-                        val parsedIn = if (isLeave || inTimeText.isBlank()) null else parseLocalTimeOrNull(inTimeText)
-                        val parsedOut = if (isLeave || outTimeText.isBlank()) null else parseLocalTimeOrNull(outTimeText)
-                        if (!isLeave && inTimeText.isNotBlank() && parsedIn == null) {
-                            validationError = "上班时间格式错误，请输入如 09:00"
+                        val parsedIn = if (isLeave || inTimeDigits.isBlank()) null else parseFourDigitLocalTime(inTimeDigits)
+                        val parsedOut = if (isLeave || outTimeDigits.isBlank()) null else parseFourDigitLocalTime(outTimeDigits)
+                        if (!isLeave && inTimeDigits.isNotBlank() && parsedIn == null) {
+                            validationError = "上班时间格式错误，请输入 4 位数字（如 0856）"
                             return@Button
                         }
-                        if (!isLeave && outTimeText.isNotBlank() && parsedOut == null) {
-                            validationError = "下班时间格式错误，请输入如 18:30"
+                        if (!isLeave && outTimeDigits.isNotBlank() && parsedOut == null) {
+                            validationError = "下班时间格式错误，请输入 4 位数字（如 2107）"
                             return@Button
                         }
                         val otHours = overtimeHoursText.trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
@@ -252,16 +254,4 @@ fun QuickLogBottomSheet(
             Spacer(Modifier.height(6.dp))
         }
     }
-}
-
-private fun parseLocalTimeOrNull(input: String): LocalTime? {
-    val clean = input.trim().replace("：", ":")
-    return runCatching {
-        val parts = clean.split(":")
-        when (parts.size) {
-            2 -> LocalTime.of(parts[0].toInt(), parts[1].toInt(), 0)
-            3 -> LocalTime.of(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
-            else -> null
-        }
-    }.getOrNull()
 }

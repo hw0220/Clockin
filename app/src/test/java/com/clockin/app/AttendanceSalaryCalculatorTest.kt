@@ -392,4 +392,52 @@ class AttendanceSalaryCalculatorTest {
         assertEquals(2.5, eval.overtimeHours, 0.01)
         assertEquals(10.5, eval.workHours, 0.01)
     }
+
+    @Test
+    fun overtimeStepFloorRoundingAndDivisorValidation() {
+        assertTrue(ShiftConfig.isValidOvertimeStep(15))
+        assertTrue(ShiftConfig.isValidOvertimeStep(20))
+        assertTrue(ShiftConfig.isValidOvertimeStep(30))
+        assertTrue(ShiftConfig.isValidOvertimeStep(60))
+        assertTrue(!ShiftConfig.isValidOvertimeStep(0))
+        assertTrue(!ShiftConfig.isValidOvertimeStep(14))
+        assertTrue(!ShiftConfig.isValidOvertimeStep(25))
+        assertTrue(!ShiftConfig.isValidOvertimeStep(61))
+
+        // Step = 15 minutes
+        assertEquals(60, AttendanceSalaryCalculator.floorStepMinutes(74, 15))
+        assertEquals(75, AttendanceSalaryCalculator.floorStepMinutes(75, 15))
+        assertEquals(105, AttendanceSalaryCalculator.floorStepMinutes(119, 15))
+        assertEquals("1小时", AttendanceSalaryCalculator.formatDuration(60 / 60.0))
+        assertEquals("1小时15分", AttendanceSalaryCalculator.formatDuration(75 / 60.0))
+        assertEquals("1小时45分", AttendanceSalaryCalculator.formatDuration(105 / 60.0))
+
+        // Step = 20 minutes
+        assertEquals(60, AttendanceSalaryCalculator.floorStepMinutes(79, 20))
+        assertEquals(80, AttendanceSalaryCalculator.floorStepMinutes(80, 20))
+        assertEquals("1小时20分", AttendanceSalaryCalculator.formatDuration(80 / 60.0))
+
+        // End-to-end record: 09:00-19:59 with 12:00-13:00 rest, OT after 18:00 = 119m -> 105m (1.75h)
+        val stepShift = shift.copy(
+            overtimeThresholdMinutes = 15,
+            overtimeStepMinutes = 15,
+            overtimeWindowEnabled = false
+        )
+        val rec119 = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 29),
+            clockInTime = LocalTime.of(9, 0, 0),
+            clockOutTime = LocalTime.of(19, 59, 0),
+            recordType = RecordType.WORK
+        )
+        val eval119 = AttendanceSalaryCalculator.evaluateRecord(
+            record = rec119,
+            shift = stepShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 30)
+        )
+        assertEquals(1.75, eval119.overtimeHours, 0.001)
+        assertEquals(9.75, eval119.workHours, 0.001)
+        assertEquals("1小时45分", AttendanceSalaryCalculator.formatDuration(eval119.overtimeHours))
+        assertEquals("9小时45分", AttendanceSalaryCalculator.formatDuration(eval119.workHours))
+    }
 }

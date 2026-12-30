@@ -34,6 +34,7 @@ class SettingsDataStore(private val context: Context) {
         val REST_PERIODS = stringPreferencesKey("rest_periods")
         val FLEX_LATE_MIN = intPreferencesKey("flex_late_min")
         val OT_THRESHOLD_MIN = intPreferencesKey("ot_threshold_min")
+        val OT_STEP_MINUTES = intPreferencesKey("ot_step_minutes")
         val OT_WINDOW_ENABLED = booleanPreferencesKey("ot_window_enabled")
         val OT_PERIODS = stringPreferencesKey("ot_periods")
         val WORKDAYS = stringPreferencesKey("workdays")
@@ -85,6 +86,7 @@ class SettingsDataStore(private val context: Context) {
             p[Keys.REST_PERIODS] = TimeRange.encodeList(shift.restPeriods)
             p[Keys.FLEX_LATE_MIN] = shift.flexibleLateMinutes
             p[Keys.OT_THRESHOLD_MIN] = shift.overtimeThresholdMinutes
+            p[Keys.OT_STEP_MINUTES] = shift.overtimeStepMinutes
             p[Keys.OT_WINDOW_ENABLED] = shift.overtimeWindowEnabled
             p[Keys.OT_PERIODS] = TimeRange.encodeList(shift.overtimePeriods)
             p[Keys.WORKDAYS] = shift.workdays.filter { it in 1..7 }.sorted().joinToString(",")
@@ -184,6 +186,7 @@ class SettingsDataStore(private val context: Context) {
                 restPeriods = restPeriods,
                 flexibleLateMinutes = p[Keys.FLEX_LATE_MIN] ?: 15,
                 overtimeThresholdMinutes = p[Keys.OT_THRESHOLD_MIN] ?: 30,
+                overtimeStepMinutes = p[Keys.OT_STEP_MINUTES]?.takeIf { ShiftConfig.isValidOvertimeStep(it) } ?: 15,
                 overtimeWindowEnabled = p[Keys.OT_WINDOW_ENABLED] ?: false,
                 overtimePeriods = overtimePeriods,
                 workdays = workdays

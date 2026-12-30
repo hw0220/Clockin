@@ -256,7 +256,7 @@ fun StatsScreen(
                     modifier = Modifier.weight(1f)
                 )
                 SalaryBreakdownTile(
-                    label = "加班费(${AttendanceSalaryCalculator.formatHours(salaryEstimate.totalOtHours)}h)",
+                    label = "加班费(${AttendanceSalaryCalculator.formatDuration(salaryEstimate.totalOtHours)})",
                     value = "+${formatCurrency(salaryEstimate.totalOtPay, settings.hideSalaryAmount)}",
                     valueColor = Color(0xFFFDE68A),
                     highlight = true,
@@ -279,12 +279,12 @@ fun StatsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "平日 ${settings.salary.weekdayMultiplier}x: ${AttendanceSalaryCalculator.formatHours(salaryEstimate.weekdayOtHours)}h (${formatCurrency(salaryEstimate.weekdayOtPay, settings.hideSalaryAmount)})",
+                    text = "平日: ${AttendanceSalaryCalculator.formatDuration(salaryEstimate.weekdayOtHours)} (${formatCurrency(salaryEstimate.weekdayOtPay, settings.hideSalaryAmount)})",
                     color = Color.White.copy(alpha = 0.88f),
                     fontSize = 11.sp
                 )
                 Text(
-                    text = "周末 ${settings.salary.weekendMultiplier}x: ${AttendanceSalaryCalculator.formatHours(salaryEstimate.weekendOtHours)}h (${formatCurrency(salaryEstimate.weekendOtPay, settings.hideSalaryAmount)})",
+                    text = "周末: ${AttendanceSalaryCalculator.formatDuration(salaryEstimate.weekendOtHours)} (${formatCurrency(salaryEstimate.weekendOtPay, settings.hideSalaryAmount)})",
                     color = Color.White.copy(alpha = 0.88f),
                     fontSize = 11.sp
                 )
@@ -345,9 +345,9 @@ fun StatsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        MiniStatTile("总工时", "${AttendanceSalaryCalculator.formatHours(summary.totalWorkHours)}h", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                        MiniStatTile("日均", "${AttendanceSalaryCalculator.formatHours(summary.averageWorkHours)}h", MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                        MiniStatTile("加班", "${AttendanceSalaryCalculator.formatHours(summary.totalOvertimeHours)}h", ext.violet, Modifier.weight(1f))
+                        MiniStatTile("总工时", AttendanceSalaryCalculator.formatDuration(summary.totalWorkHours), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                        MiniStatTile("日均", AttendanceSalaryCalculator.formatDuration(summary.averageWorkHours), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                        MiniStatTile("加班", AttendanceSalaryCalculator.formatDuration(summary.totalOvertimeHours), ext.violet, Modifier.weight(1f))
                     }
                 }
             }
@@ -357,8 +357,8 @@ fun StatsScreen(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BreakdownSmallCard("正常出勤", "${summary.normalDays}天", ext.green, Modifier.weight(1f))
-                BreakdownSmallCard("平日加班", "${AttendanceSalaryCalculator.formatHours(summary.weekdayOvertimeHours)}h", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                BreakdownSmallCard("周末加班", "${AttendanceSalaryCalculator.formatHours(summary.weekendOvertimeHours)}h", ext.violet, Modifier.weight(1f))
+                BreakdownSmallCard("平日加班", AttendanceSalaryCalculator.formatDuration(summary.weekdayOvertimeHours), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                BreakdownSmallCard("周末加班", AttendanceSalaryCalculator.formatDuration(summary.weekendOvertimeHours), ext.violet, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BreakdownSmallCard("迟到/早退", "${summary.lateCount + summary.earlyLeaveCount}次", ext.amber, Modifier.weight(1f))
@@ -383,7 +383,7 @@ fun StatsScreen(
                         " · +${formatCurrency(activePoint.overtimePay, settings.hideSalaryAmount)}"
                     } else ""
                     StatusPill(
-                        text = "${activePoint.label} · ${AttendanceSalaryCalculator.formatHours(activePoint.hours)}h$otSuffix",
+                        text = "${activePoint.label} · ${AttendanceSalaryCalculator.formatDuration(activePoint.hours)}$otSuffix",
                         fgColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         bgColor = MaterialTheme.colorScheme.primaryContainer
                     )

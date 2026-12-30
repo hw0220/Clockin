@@ -23,6 +23,7 @@ local.properties
 # Keystores & secrets
 *.jks
 *.keystore
+!app/clockin-debug.keystore
 
 # OS junk
 .DS_Store

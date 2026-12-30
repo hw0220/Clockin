@@ -146,7 +146,7 @@ object AttendanceSalaryCalculator {
                     val (st, bg) = when {
                         isMissing -> DayStatus.MISSING to if (clockOut == null) "下班漏打卡" else "上班漏打卡"
                         clockIn != null && clockOut == null -> DayStatus.NORMAL to "出勤中"
-                        else -> DayStatus.NORMAL to "出勤 ${formatHours(rawHours)}h"
+                        else -> DayStatus.NORMAL to "出勤 ${formatDuration(rawHours)}"
                     }
                     return EvaluatedAttendance(
                         record = record,
@@ -166,14 +166,14 @@ object AttendanceSalaryCalculator {
                     calculateWorkdayOvertimeMinutes(clockIn, clockOut, shift)
                 } else 0
                 val inWindowHours = if (inWindowMins >= shift.overtimeThresholdMinutes) {
-                    roundHalfHour(inWindowMins / 60.0)
+                    floorStepMinutes(inWindowMins, shift.overtimeStepMinutes) / 60.0
                 } else 0.0
                 val effectiveRate = if (inWindowHours > 0.0) OvertimeRateType.WEEKDAY else OvertimeRateType.NONE
                 val pay = inWindowHours * salary.effectiveOvertimeHourlyRate(effectiveRate, inOvertimeWindow = inWindowHours > 0.0)
                 return EvaluatedAttendance(
                     record = record,
                     status = if (inWindowHours > 0.0) DayStatus.OVERTIME else DayStatus.NORMAL,
-                    statusBadge = if (inWindowHours > 0.0) "加班 ${formatHours(inWindowHours)}h" else "出勤 ${formatHours(rawHours)}h",
+                    statusBadge = if (inWindowHours > 0.0) "加班 ${formatDuration(inWindowHours)}" else "出勤 ${formatDuration(rawHours)}",
                     workHours = rawHours,
                     overtimeHours = inWindowHours,
                     effectiveOvertimeRate = effectiveRate,
@@ -189,7 +189,7 @@ object AttendanceSalaryCalculator {
             return EvaluatedAttendance(
                 record = record,
                 status = DayStatus.OVERTIME,
-                statusBadge = "${rateType.label} ${formatHours(rawHours)}h",
+                statusBadge = "${rateType.label} ${formatDuration(rawHours)}",
                 workHours = rawHours,
                 overtimeHours = rawHours,
                 effectiveOvertimeRate = rateType,
@@ -221,14 +221,14 @@ object AttendanceSalaryCalculator {
             if (effEnd > effStart) {
                 val span = effEnd - effStart
                 val restInShift = overlapMinutes(effStart, effEnd, mergedRest)
-                roundOneDecimal(max(0, span - restInShift) / 60.0)
+                roundToMinuteHours(max(0, span - restInShift) / 60.0)
             } else 0.0
         } else 0.0
 
         val useOvertimeWindow = shift.overtimeWindowEnabled && shift.overtimePeriods.isNotEmpty()
         val autoOtMins = calculateWorkdayOvertimeMinutes(clockIn, clockOut, shift)
         val autoOtHours = if (autoOtMins >= shift.overtimeThresholdMinutes) {
-            roundHalfHour(autoOtMins / 60.0)
+            floorStepMinutes(autoOtMins, shift.overtimeStepMinutes) / 60.0
         } else 0.0
 
         val rawOtHours = if (record.manualOvertimeHours > 0.0) record.manualOvertimeHours else autoOtHours
@@ -251,7 +251,7 @@ object AttendanceSalaryCalculator {
             Triple(rawOtHours, rawOtRateType, rawOtHours * rate)
         }
 
-        val workHours = roundOneDecimal(regularWorkHours + otHours)
+        val workHours = roundToMinuteHours(regularWorkHours + otHours)
 
         val isMissingPunch = (clockIn != null && clockOut == null && record.date.isBefore(today)) ||
             (clockIn == null && clockOut != null)
@@ -260,7 +260,7 @@ object AttendanceSalaryCalculator {
             isMissingPunch -> DayStatus.MISSING to if (clockOut == null) "下班漏打卡" else "上班漏打卡"
             lateMin > 0 -> DayStatus.LATE to "迟到 ${lateMin}分钟"
             earlyMin > 0 -> DayStatus.EARLY_LEAVE to "早退 ${earlyMin}分钟"
-            otHours > 0.0 -> DayStatus.OVERTIME to "加班 ${formatHours(otHours)}h"
+            otHours > 0.0 -> DayStatus.OVERTIME to "加班 ${formatDuration(otHours)}"
             clockIn != null && clockOut == null -> DayStatus.NORMAL to "出勤中"
             clockIn != null -> DayStatus.NORMAL to "正常出勤"
             else -> DayStatus.REST to "无记录"
@@ -314,20 +314,20 @@ object AttendanceSalaryCalculator {
         val missingCount = evaluated.count { it.status == DayStatus.MISSING }
         val leaveDays = evaluated.count { it.status == DayStatus.LEAVE }
 
-        val totalWorkHours = roundOneDecimal(evaluated.sumOf { it.workHours })
+        val totalWorkHours = roundToMinuteHours(evaluated.sumOf { it.workHours })
         val countedWorkDays = evaluated.count { it.workHours > 0.0 }
-        val avgWorkHours = if (countedWorkDays > 0) roundOneDecimal(totalWorkHours / countedWorkDays) else 0.0
+        val avgWorkHours = if (countedWorkDays > 0) roundToMinuteHours(totalWorkHours / countedWorkDays) else 0.0
 
-        val wdOt = roundOneDecimal(
+        val wdOt = roundToMinuteHours(
             evaluated.filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKDAY }.sumOf { it.overtimeHours }
         )
-        val weOt = roundOneDecimal(
+        val weOt = roundToMinuteHours(
             evaluated.filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKEND }.sumOf { it.overtimeHours }
         )
-        val hdOt = roundOneDecimal(
+        val hdOt = roundToMinuteHours(
             evaluated.filter { it.effectiveOvertimeRate == OvertimeRateType.HOLIDAY }.sumOf { it.overtimeHours }
         )
-        val totalOt = roundOneDecimal(wdOt + weOt + hdOt)
+        val totalOt = roundToMinuteHours(wdOt + weOt + hdOt)
 
         val clockIns = evaluated.mapNotNull { it.record.clockInTime }
         val clockOuts = evaluated.mapNotNull { it.record.clockOutTime }
@@ -374,13 +374,13 @@ object AttendanceSalaryCalculator {
         salary: SalaryConfig
     ): SalaryEstimate {
         val hourly = salary.hourlyRate
-        val wdHours = roundOneDecimal(
+        val wdHours = roundToMinuteHours(
             evaluatedList.filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKDAY }.sumOf { it.overtimeHours }
         )
-        val weHours = roundOneDecimal(
+        val weHours = roundToMinuteHours(
             evaluatedList.filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKEND }.sumOf { it.overtimeHours }
         )
-        val hdHours = roundOneDecimal(
+        val hdHours = roundToMinuteHours(
             evaluatedList.filter { it.effectiveOvertimeRate == OvertimeRateType.HOLIDAY }.sumOf { it.overtimeHours }
         )
 
@@ -400,7 +400,7 @@ object AttendanceSalaryCalculator {
             .roundToInt()
             .toDouble()
         val totalOtPay = wdPay + wePay + hdPay
-        val totalOtHours = roundOneDecimal(wdHours + weHours + hdHours)
+        val totalOtHours = roundToMinuteHours(wdHours + weHours + hdHours)
 
         val base = (salary.baseMonthlySalary * periodMonths).roundToInt().toDouble()
         val allowance = (salary.monthlyAllowance * periodMonths).roundToInt().toDouble()
@@ -425,6 +425,12 @@ object AttendanceSalaryCalculator {
         )
     }
 
+    fun floorStepMinutes(minutes: Int, stepMinutes: Int): Int {
+        if (minutes <= 0) return 0
+        val safeStep = if (ShiftConfig.isValidOvertimeStep(stepMinutes)) stepMinutes else 15
+        return (minutes / safeStep) * safeStep
+    }
+
     private fun toMinutesOfDay(time: LocalTime): Int = time.hour * 60 + time.minute
 
     private fun averageTimeString(times: List<LocalTime>): String {
@@ -437,9 +443,28 @@ object AttendanceSalaryCalculator {
 
     private fun roundOneDecimal(value: Double): Double = (value * 10.0).roundToInt() / 10.0
 
+    private fun roundToMinuteHours(hours: Double): Double = (hours * 60.0).roundToInt() / 60.0
+
     private fun roundHalfHour(hours: Double): Double = (hours * 2.0).roundToInt() / 2.0
 
+    fun formatDuration(hours: Double): String {
+        val totalMins = (hours * 60.0).roundToInt().coerceAtLeast(0)
+        val h = totalMins / 60
+        val m = totalMins % 60
+        return when {
+            h > 0 && m > 0 -> "${h}小时${m}分"
+            h > 0 -> "${h}小时"
+            m > 0 -> "${m}分"
+            else -> "0小时"
+        }
+    }
+
     fun formatHours(hours: Double): String {
-        return if (hours % 1.0 == 0.0) hours.toInt().toString() else "%.1f".format(hours)
+        val rounded = (hours * 100.0).roundToInt() / 100.0
+        return when {
+            rounded % 1.0 == 0.0 -> rounded.toInt().toString()
+            (rounded * 10.0) % 1.0 == 0.0 -> "%.1f".format(rounded)
+            else -> "%.2f".format(rounded)
+        }
     }
 }

@@ -155,7 +155,7 @@ fun AttendanceScreen(
                             modifier = Modifier.weight(1f)
                         )
                         KpiMetricItem(
-                            value = "${AttendanceSalaryCalculator.formatHours(monthSummary.totalOvertimeHours)}h",
+                            value = AttendanceSalaryCalculator.formatDuration(monthSummary.totalOvertimeHours),
                             label = "加班",
                             color = ext.violet,
                             modifier = Modifier.weight(1f)
@@ -365,7 +365,7 @@ private fun AttendanceRecordCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "当日工时：${AttendanceSalaryCalculator.formatHours(evaluated.workHours)}h",
+                text = "当日工时：${AttendanceSalaryCalculator.formatDuration(evaluated.workHours)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = ext.textMuted
             )
