@@ -221,7 +221,7 @@ fun OtherScreen(
             "${settings.salary.monthlyPayDays}天/月"
         }
         val otRuleSummary = if (settings.salary.useCustomOvertimeRate) {
-            "自定义加班时薪 ¥${settings.salary.customOvertimeWindowHourlyRate.toInt()}/h"
+            "无视51 · 加班时薪 ¥${settings.salary.customOvertimeWindowHourlyRate.toInt()}/h"
         } else {
             "${settings.salary.weekdayMultiplier}x / ${settings.salary.weekendMultiplier}x / ${settings.salary.holidayMultiplier}x"
         }
@@ -368,7 +368,7 @@ fun OtherScreen(
         }
 
         Text(
-            text = "考勤打卡 单机版 v1.1.0 · Kotlin + Jetpack Compose + Glance",
+            text = "考勤打卡 单机版 v1.2.0 · Kotlin + Jetpack Compose + Glance",
             style = MaterialTheme.typography.labelSmall,
             color = ext.textMuted,
             modifier = Modifier

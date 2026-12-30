@@ -175,17 +175,17 @@ data class SalaryConfig(
     ): Double = when (type) {
         OvertimeRateType.NONE -> 0.0
         OvertimeRateType.WEEKDAY -> if (useCustomOvertimeRate) {
-            if (inOvertimeWindow) customOvertimeWindowHourlyRate else customWeekdayHourlyRate
+            if (inOvertimeWindow) customOvertimeWindowHourlyRate else 0.0
         } else {
             hourlyRate * weekdayMultiplier
         }
         OvertimeRateType.WEEKEND -> if (useCustomOvertimeRate) {
-            customWeekendHourlyRate
+            0.0
         } else {
             hourlyRate * weekendMultiplier
         }
         OvertimeRateType.HOLIDAY -> if (useCustomOvertimeRate) {
-            customHolidayHourlyRate
+            0.0
         } else {
             hourlyRate * holidayMultiplier
         }

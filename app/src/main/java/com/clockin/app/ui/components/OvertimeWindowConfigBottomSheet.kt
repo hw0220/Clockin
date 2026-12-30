@@ -96,7 +96,7 @@ fun OvertimeWindowConfigBottomSheet(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "设定工作日允许统计加班的时间段，自定义「加班时薪」仅在区间内生效",
+                        text = "设定工作日允许统计加班的时间段，「无视51」开启后仅在区间内按加班时薪统计",
                         style = MaterialTheme.typography.bodySmall,
                         color = ext.textMuted
                     )
@@ -224,7 +224,7 @@ fun OvertimeWindowConfigBottomSheet(
                             color = ext.textMuted
                         )
                         Text(
-                            text = "• 若开启「自定义时薪」，落入该区间的加班时长将按「加班时薪」核算。",
+                            text = "• 若开启「无视51」，仅落入该区间的加班时长按「加班时薪」核算，区间外及非工作日不计加班。",
                             style = MaterialTheme.typography.labelSmall,
                             color = ext.textMuted
                         )

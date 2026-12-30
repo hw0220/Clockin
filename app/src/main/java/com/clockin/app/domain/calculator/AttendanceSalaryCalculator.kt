@@ -136,6 +136,54 @@ object AttendanceSalaryCalculator {
                 restDay -> OvertimeRateType.WEEKEND
                 else -> OvertimeRateType.WEEKDAY
             }
+
+            // 「无视51」开启时：休息日/节假日打卡仅计入出勤工时，不计入加班时长与加班费；
+            // 工作日纯加班记录仅统计落入加班时间段内的时长。
+            if (salary.useCustomOvertimeRate) {
+                if (restDay || rateType == OvertimeRateType.WEEKEND || rateType == OvertimeRateType.HOLIDAY) {
+                    val isMissing = (clockIn != null && clockOut == null && record.date.isBefore(today)) ||
+                        (clockIn == null && clockOut != null)
+                    val (st, bg) = when {
+                        isMissing -> DayStatus.MISSING to if (clockOut == null) "下班漏打卡" else "上班漏打卡"
+                        clockIn != null && clockOut == null -> DayStatus.NORMAL to "出勤中"
+                        else -> DayStatus.NORMAL to "出勤 ${formatHours(rawHours)}h"
+                    }
+                    return EvaluatedAttendance(
+                        record = record,
+                        status = st,
+                        statusBadge = bg,
+                        workHours = rawHours,
+                        overtimeHours = 0.0,
+                        effectiveOvertimeRate = OvertimeRateType.NONE,
+                        estimatedOvertimePay = 0.0,
+                        lateMinutes = 0,
+                        earlyLeaveMinutes = 0,
+                        leaveDeduction = 0.0
+                    )
+                }
+                val useOvertimeWindow = shift.overtimeWindowEnabled && shift.overtimePeriods.isNotEmpty()
+                val inWindowMins = if (useOvertimeWindow && clockIn != null && clockOut != null) {
+                    calculateWorkdayOvertimeMinutes(clockIn, clockOut, shift)
+                } else 0
+                val inWindowHours = if (inWindowMins >= shift.overtimeThresholdMinutes) {
+                    roundHalfHour(inWindowMins / 60.0)
+                } else 0.0
+                val effectiveRate = if (inWindowHours > 0.0) OvertimeRateType.WEEKDAY else OvertimeRateType.NONE
+                val pay = inWindowHours * salary.effectiveOvertimeHourlyRate(effectiveRate, inOvertimeWindow = inWindowHours > 0.0)
+                return EvaluatedAttendance(
+                    record = record,
+                    status = if (inWindowHours > 0.0) DayStatus.OVERTIME else DayStatus.NORMAL,
+                    statusBadge = if (inWindowHours > 0.0) "加班 ${formatHours(inWindowHours)}h" else "出勤 ${formatHours(rawHours)}h",
+                    workHours = rawHours,
+                    overtimeHours = inWindowHours,
+                    effectiveOvertimeRate = effectiveRate,
+                    estimatedOvertimePay = pay,
+                    lateMinutes = 0,
+                    earlyLeaveMinutes = 0,
+                    leaveDeduction = 0.0
+                )
+            }
+
             val otHourlyRate = salary.effectiveOvertimeHourlyRate(rateType, inOvertimeWindow = false)
             val pay = rawHours * otHourlyRate
             return EvaluatedAttendance(
@@ -178,15 +226,25 @@ object AttendanceSalaryCalculator {
             roundHalfHour(autoOtMins / 60.0)
         } else 0.0
 
-        val otHours = if (record.manualOvertimeHours > 0.0) record.manualOvertimeHours else autoOtHours
-        val otRateType = when {
-            otHours <= 0.0 -> OvertimeRateType.NONE
+        val rawOtHours = if (record.manualOvertimeHours > 0.0) record.manualOvertimeHours else autoOtHours
+        val rawOtRateType = when {
+            rawOtHours <= 0.0 -> OvertimeRateType.NONE
             record.overtimeRateType != OvertimeRateType.NONE -> record.overtimeRateType
             else -> OvertimeRateType.WEEKDAY
         }
-        val inOvertimeWindow = useOvertimeWindow && otRateType == OvertimeRateType.WEEKDAY && record.manualOvertimeHours <= 0.0
-        val otHourlyRate = salary.effectiveOvertimeHourlyRate(otRateType, inOvertimeWindow = inOvertimeWindow)
-        val otPay = otHours * otHourlyRate
+        val inOvertimeWindow = useOvertimeWindow && rawOtRateType == OvertimeRateType.WEEKDAY && record.manualOvertimeHours <= 0.0
+
+        val (otHours, otRateType, otPay) = if (salary.useCustomOvertimeRate) {
+            if (inOvertimeWindow && rawOtHours > 0.0) {
+                val rate = salary.effectiveOvertimeHourlyRate(OvertimeRateType.WEEKDAY, inOvertimeWindow = true)
+                Triple(rawOtHours, OvertimeRateType.WEEKDAY, rawOtHours * rate)
+            } else {
+                Triple(0.0, OvertimeRateType.NONE, 0.0)
+            }
+        } else {
+            val rate = salary.effectiveOvertimeHourlyRate(rawOtRateType, inOvertimeWindow = inOvertimeWindow)
+            Triple(rawOtHours, rawOtRateType, rawOtHours * rate)
+        }
 
         val isMissingPunch = (clockIn != null && clockOut == null && record.date.isBefore(today)) ||
             (clockIn == null && clockOut != null)

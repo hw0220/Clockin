@@ -247,4 +247,120 @@ class AttendanceSalaryCalculatorTest {
         assertEquals(original, TimeRange.decodeList(encoded))
         assertTrue(TimeRange.decodeList("").isEmpty())
     }
+
+    @Test
+    fun ignore51DisablesOtherRatesAndExcludesRestDayAndHolidayFromOvertime() {
+        val windowedShift = shift.copy(
+            restPeriods = listOf(TimeRange(12, 0, 13, 0)),
+            overtimeWindowEnabled = true,
+            overtimePeriods = listOf(TimeRange(18, 30, 22, 0)),
+            overtimeThresholdMinutes = 30
+        )
+        val ignore51Salary = salary.copy(
+            useCustomOvertimeRate = true,
+            customOvertimeWindowHourlyRate = 120.0,
+            customWeekdayHourlyRate = 100.0,
+            customWeekendHourlyRate = 140.0,
+            customHolidayHourlyRate = 200.0
+        )
+
+        // Effective hourly rates under 无视51
+        assertEquals(120.0, ignore51Salary.effectiveOvertimeHourlyRate(OvertimeRateType.WEEKDAY, inOvertimeWindow = true), 0.01)
+        assertEquals(0.0, ignore51Salary.effectiveOvertimeHourlyRate(OvertimeRateType.WEEKDAY, inOvertimeWindow = false), 0.01)
+        assertEquals(0.0, ignore51Salary.effectiveOvertimeHourlyRate(OvertimeRateType.WEEKEND), 0.01)
+        assertEquals(0.0, ignore51Salary.effectiveOvertimeHourlyRate(OvertimeRateType.HOLIDAY), 0.01)
+
+        // 1. Saturday (rest day) punch 10:00 - 17:00 => 6.0h net workHours, 0h weekend OT, 0 pay
+        val satRecord = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 26),
+            clockInTime = LocalTime.of(10, 0, 0),
+            clockOutTime = LocalTime.of(17, 0, 0),
+            recordType = RecordType.WORK
+        )
+        val satEval = AttendanceSalaryCalculator.evaluateRecord(
+            record = satRecord,
+            shift = windowedShift,
+            salary = ignore51Salary,
+            today = LocalDate.of(2026, 12, 30)
+        )
+        assertEquals(DayStatus.NORMAL, satEval.status)
+        assertEquals(6.0, satEval.workHours, 0.01)
+        assertEquals(0.0, satEval.overtimeHours, 0.01)
+        assertEquals(OvertimeRateType.NONE, satEval.effectiveOvertimeRate)
+        assertEquals(0.0, satEval.estimatedOvertimePay, 0.01)
+
+        // 2. Holiday punch 10:00 - 16:00 => 5.0h net workHours, 0h holiday OT, 0 pay
+        val holRecord = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 25),
+            clockInTime = LocalTime.of(10, 0, 0),
+            clockOutTime = LocalTime.of(16, 0, 0),
+            recordType = RecordType.OVERTIME_ONLY,
+            overtimeRateType = OvertimeRateType.HOLIDAY
+        )
+        val holEval = AttendanceSalaryCalculator.evaluateRecord(
+            record = holRecord,
+            shift = windowedShift,
+            salary = ignore51Salary,
+            today = LocalDate.of(2026, 12, 30)
+        )
+        assertEquals(DayStatus.NORMAL, holEval.status)
+        assertEquals(5.0, holEval.workHours, 0.01)
+        assertEquals(0.0, holEval.overtimeHours, 0.01)
+        assertEquals(OvertimeRateType.NONE, holEval.effectiveOvertimeRate)
+        assertEquals(0.0, holEval.estimatedOvertimePay, 0.01)
+
+        // 3. Workday punch 09:00 - 22:30 => only 18:30..22:00 (3.5h) counts at ¥120/h = ¥420
+        val wdRecord = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 29),
+            clockInTime = LocalTime.of(9, 0, 0),
+            clockOutTime = LocalTime.of(22, 30, 0),
+            recordType = RecordType.WORK
+        )
+        val wdEval = AttendanceSalaryCalculator.evaluateRecord(
+            record = wdRecord,
+            shift = windowedShift,
+            salary = ignore51Salary,
+            today = LocalDate.of(2026, 12, 30)
+        )
+        assertEquals(DayStatus.OVERTIME, wdEval.status)
+        assertEquals(3.5, wdEval.overtimeHours, 0.01)
+        assertEquals(420.0, wdEval.estimatedOvertimePay, 0.01)
+
+        // 4. Period stats & salary estimate verify weekendOvertimeHours == 0 and totalWorkHours includes rest day & holiday
+        val stats = AttendanceSalaryCalculator.calculatePeriodStats(
+            periodLabel = "Dec2026",
+            startDate = LocalDate.of(2026, 12, 1),
+            endDate = LocalDate.of(2026, 12, 31),
+            records = listOf(satRecord, holRecord, wdRecord),
+            shift = windowedShift,
+            salary = ignore51Salary,
+            today = LocalDate.of(2026, 12, 30)
+        )
+        assertEquals(3.5, stats.weekdayOvertimeHours, 0.01)
+        assertEquals(0.0, stats.weekendOvertimeHours, 0.01)
+        assertEquals(0.0, stats.holidayOvertimeHours, 0.01)
+        assertEquals(3.5, stats.totalOvertimeHours, 0.01)
+        // 6.0 (sat) + 5.0 (hol) + 12.5 (wd: 13.5h span - 1h lunch) = 23.5h
+        assertEquals(23.5, stats.totalWorkHours, 0.01)
+
+        val est = AttendanceSalaryCalculator.calculateSalaryEstimate(1, listOf(satEval, holEval, wdEval), ignore51Salary)
+        assertEquals(3.5, est.weekdayOtHours, 0.01)
+        assertEquals(420.0, est.weekdayOtPay, 0.01)
+        assertEquals(0.0, est.weekendOtHours, 0.01)
+        assertEquals(0.0, est.weekendOtPay, 0.01)
+        assertEquals(0.0, est.holidayOtHours, 0.01)
+        assertEquals(0.0, est.holidayOtPay, 0.01)
+        assertEquals(420.0, est.totalOtPay, 0.01)
+
+        // 5. Workday when overtimeWindowEnabled is false => 0 overtime under 无视51
+        val noWindowShift = windowedShift.copy(overtimeWindowEnabled = false)
+        val noWindowEval = AttendanceSalaryCalculator.evaluateRecord(
+            record = wdRecord,
+            shift = noWindowShift,
+            salary = ignore51Salary,
+            today = LocalDate.of(2026, 12, 30)
+        )
+        assertEquals(0.0, noWindowEval.overtimeHours, 0.01)
+        assertEquals(0.0, noWindowEval.estimatedOvertimePay, 0.01)
+    }
 }

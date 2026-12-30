@@ -102,15 +102,20 @@ fun ClockInScreen(
     val hasIn = record?.clockInTime != null
     val hasOut = record?.clockOutTime != null
     val isRestDay = settings.shift.isRestDay(today)
+    val ignore51 = settings.salary.useCustomOvertimeRate
     val liveWorkdayOtMins = if (hasIn && !hasOut && !isRestDay) {
         AttendanceSalaryCalculator.calculateWorkdayOvertimeMinutes(record?.clockInTime, nowTime, settings.shift)
     } else 0
     val isOvertimeNow = hasIn && !hasOut && (
-        isRestDay || liveWorkdayOtMins >= settings.shift.overtimeThresholdMinutes
-    )
+        (isRestDay && !ignore51) || (
+            !isRestDay &&
+                liveWorkdayOtMins >= settings.shift.overtimeThresholdMinutes &&
+                (!ignore51 || (settings.shift.overtimeWindowEnabled && settings.shift.overtimePeriods.isNotEmpty()))
+            )
+        )
 
     val buttonLabel = when {
-        !hasIn && isRestDay -> "休息日加班打卡"
+        !hasIn && isRestDay -> if (ignore51) "休息日打卡" else "休息日加班打卡"
         !hasIn -> "上班打卡"
         hasOut -> "更新下班卡"
         isOvertimeNow -> "加班下班打卡"
@@ -119,20 +124,20 @@ fun ClockInScreen(
 
     val buttonColors = when {
         hasOut -> listOf(Color(0xFF10B981), StatusGreen)
-        isOvertimeNow || isRestDay -> listOf(StatusViolet, Color(0xFF4F46E5))
+        isOvertimeNow || (isRestDay && !ignore51) -> listOf(StatusViolet, Color(0xFF4F46E5))
         else -> listOf(Color(0xFF3B82F6), BrandBlueDark)
     }
 
     val haloColor = when {
         hasOut -> StatusGreen
-        isOvertimeNow || isRestDay -> StatusViolet
+        isOvertimeNow || (isRestDay && !ignore51) -> StatusViolet
         else -> BrandBlue
     }
 
     val statusHint = when {
         !hasIn && isRestDay -> {
-            if (settings.salary.useCustomOvertimeRate) {
-                "今日休息日 · 打卡按 ¥${settings.salary.customWeekendHourlyRate.toInt()}/h 算加班费"
+            if (ignore51) {
+                "今日休息日 · 无视51 已开启，本次仅计出勤工时，不计加班"
             } else {
                 "今日休息日 · 打卡按 ${settings.salary.weekendMultiplier}x 倍率算加班费"
             }
@@ -151,6 +156,7 @@ fun ClockInScreen(
             val estPay = estHours * settings.salary.effectiveOvertimeHourlyRate(otType, inOvertimeWindow = inWindow)
             "已进入加班时段 · 预计今日加班费 +${formatCurrency(estPay, settings.hideSalaryAmount)}"
         }
+        isRestDay && ignore51 -> "今日休息日出勤中 · 无视51 已开启，不计入周末加班"
         nowTime.isBefore(settings.shift.endTime) -> "未到下班时间 (${settings.shift.endTime.formatHm()}) · 误点将弹窗确认"
         else -> "已到下班时间，辛苦啦！"
     }
@@ -308,7 +314,11 @@ fun ClockInScreen(
                                     .padding(horizontal = 10.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = if (isOvertimeNow || isRestDay) "自动算加班费" else "单机极速打卡",
+                                    text = when {
+                                        isOvertimeNow || (isRestDay && !ignore51) -> "自动算加班费"
+                                        isRestDay && ignore51 -> "仅计出勤工时"
+                                        else -> "单机极速打卡"
+                                    },
                                     color = Color.White,
                                     fontSize = 11.sp
                                 )

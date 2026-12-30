@@ -65,9 +65,6 @@ fun SalaryConfigBottomSheet(
     var holidayMult by remember(current) { mutableStateOf(formatCleanNumber(current.holidayMultiplier)) }
 
     var customWindowRate by remember(current) { mutableStateOf(formatCleanNumber(current.customOvertimeWindowHourlyRate)) }
-    var customWeekdayRate by remember(current) { mutableStateOf(formatCleanNumber(current.customWeekdayHourlyRate)) }
-    var customWeekendRate by remember(current) { mutableStateOf(formatCleanNumber(current.customWeekendHourlyRate)) }
-    var customHolidayRate by remember(current) { mutableStateOf(formatCleanNumber(current.customHolidayHourlyRate)) }
 
     var allowance by remember(current) { mutableStateOf(formatCleanNumber(current.monthlyAllowance)) }
     var latePenalty by remember(current) { mutableStateOf(formatCleanNumber(current.latePenaltyPerTime)) }
@@ -83,9 +80,9 @@ fun SalaryConfigBottomSheet(
         weekendMultiplier = weekendMult.toDoubleOrNull()?.coerceAtLeast(0.5) ?: current.weekendMultiplier,
         holidayMultiplier = holidayMult.toDoubleOrNull()?.coerceAtLeast(0.5) ?: current.holidayMultiplier,
         customOvertimeWindowHourlyRate = customWindowRate.toDoubleOrNull()?.coerceAtLeast(0.0) ?: current.customOvertimeWindowHourlyRate,
-        customWeekdayHourlyRate = customWeekdayRate.toDoubleOrNull()?.coerceAtLeast(0.0) ?: current.customWeekdayHourlyRate,
-        customWeekendHourlyRate = customWeekendRate.toDoubleOrNull()?.coerceAtLeast(0.0) ?: current.customWeekendHourlyRate,
-        customHolidayHourlyRate = customHolidayRate.toDoubleOrNull()?.coerceAtLeast(0.0) ?: current.customHolidayHourlyRate,
+        customWeekdayHourlyRate = current.customWeekdayHourlyRate,
+        customWeekendHourlyRate = current.customWeekendHourlyRate,
+        customHolidayHourlyRate = current.customHolidayHourlyRate,
         monthlyAllowance = allowance.toDoubleOrNull()?.coerceAtLeast(0.0) ?: current.monthlyAllowance,
         latePenaltyPerTime = latePenalty.toDoubleOrNull()?.coerceAtLeast(0.0) ?: current.latePenaltyPerTime
     )
@@ -155,10 +152,23 @@ fun SalaryConfigBottomSheet(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    val inactiveColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.45f)
                     RatePreviewCell("加班时段", "¥%.1f".format(otWindowRate), ext.violet)
-                    RatePreviewCell("平日加班", "¥%.1f".format(wdRate), MaterialTheme.colorScheme.onPrimaryContainer)
-                    RatePreviewCell("休息日", "¥%.1f".format(weRate), MaterialTheme.colorScheme.onPrimaryContainer)
-                    RatePreviewCell("节假日", "¥%.1f".format(hdRate), MaterialTheme.colorScheme.onPrimaryContainer)
+                    RatePreviewCell(
+                        "平日加班",
+                        if (useCustomOtRate) "不生效" else "¥%.1f".format(wdRate),
+                        if (useCustomOtRate) inactiveColor else MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    RatePreviewCell(
+                        "休息日",
+                        if (useCustomOtRate) "不生效" else "¥%.1f".format(weRate),
+                        if (useCustomOtRate) inactiveColor else MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    RatePreviewCell(
+                        "节假日",
+                        if (useCustomOtRate) "不生效" else "¥%.1f".format(hdRate),
+                        if (useCustomOtRate) inactiveColor else MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 }
             }
 
@@ -275,7 +285,11 @@ fun SalaryConfigBottomSheet(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (useCustomOtRate) "已开启自定义时薪（加班时薪仅在加班时间段生效）" else "当前按标准时薪 × 倍率自动计算",
+                                text = if (useCustomOtRate) {
+                                    "已开启「无视51」：仅加班时间段按加班时薪统计，非工作日与节假日不计加班"
+                                } else {
+                                    "当前按标准时薪 × 倍率自动计算"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = ext.textMuted
                             )
@@ -285,7 +299,7 @@ fun SalaryConfigBottomSheet(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "自定义",
+                                text = "无视51",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (useCustomOtRate) MaterialTheme.colorScheme.primary else ext.textMuted,
                                 fontWeight = FontWeight.SemiBold
@@ -361,41 +375,11 @@ fun SalaryConfigBottomSheet(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Text(
-                                    text = "工作日打卡落入「标准班加班时间设置」区间的有效加班，将按此单价独立统计。",
+                                    text = "工作日落入「标准班加班时间设置」区间的有效加班按此单价统计；时段外平日加班、非工作日「周末加班」与节假日加班均不统计。",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = ext.textMuted
                                 )
                             }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = customWeekdayRate,
-                                onValueChange = { customWeekdayRate = it },
-                                label = { Text("平日时薪") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = customWeekendRate,
-                                onValueChange = { customWeekendRate = it },
-                                label = { Text("休息日时薪") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = customHolidayRate,
-                                onValueChange = { customHolidayRate = it },
-                                label = { Text("节假日时薪") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
                         }
                     }
                 }
