@@ -14,11 +14,11 @@
    - **2×1 极简胶囊**（`ClockInWidget2x1`）：超省空间单行一键打卡
    - **2×2 方形磁贴**（`ClockInWidget2x2`）：大字号实时极速打卡
 
-## 云端自动编译（GitHub Actions）
+## 云端自动编译与发布（GitHub Actions & Releases）
 
-项目已内置 `.github/workflows/android-build.yml` 云端 CI 流程：
-- 每次推送到 `main` 分支或手动触发工作流，GitHub Actions 会自动使用 **JDK 17 + Gradle 8.7** 执行单元测试并打包 **Debug APK**。
-- 构建完成后，可在 GitHub 仓库的 **Actions → Android Cloud Build (Debug APK) → Artifacts** 中直接下载 `clockin-android-debug-apk` 安装到安卓手机。
+项目已内置 `.github/workflows/android-build.yml` 云端 CI/CD 流程：
+- 每次推送到 `main` 分支、推送 `v*` 标签或手动触发工作流，GitHub Actions 会自动使用 **JDK 17 + Gradle 8.7** 执行单元测试并打包 **Debug APK**。
+- 构建完成后会自动发布（或更新）对应的 **GitHub Release**，可直接在仓库 **Releases** 页面一键下载 `Clockin-v<version>-debug.apk` 安装到安卓手机，也可在 **Actions → Artifacts** 中下载。
 
 ## 本地构建与运行
 
