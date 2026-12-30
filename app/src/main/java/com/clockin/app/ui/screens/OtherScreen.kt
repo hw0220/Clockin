@@ -21,12 +21,14 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
@@ -55,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.clockin.app.domain.model.AppSettings
+import com.clockin.app.domain.model.PayBasisMode
 import com.clockin.app.domain.model.ThemeMode
 import com.clockin.app.ui.components.ClockInCard
 import com.clockin.app.ui.components.StatusPill
@@ -74,6 +77,8 @@ fun OtherScreen(
     settings: AppSettings,
     onOpenSalaryConfig: () -> Unit,
     onOpenShiftConfig: () -> Unit,
+    onOpenOvertimeWindowConfig: () -> Unit,
+    onOpenWorkdaysConfig: () -> Unit,
     onPinWidget: (WidgetSizeOption) -> Unit,
     onToggleMorningRemind: (Boolean) -> Unit,
     onToggleEveningRemind: (Boolean) -> Unit,
@@ -210,6 +215,17 @@ fun OtherScreen(
         }
 
         // Section 1: Salary & Shift Rules
+        val payBasisSummary = if (settings.salary.payBasisMode == PayBasisMode.HOURS) {
+            "${settings.salary.monthlyPayHours.toInt()}时/月"
+        } else {
+            "${settings.salary.monthlyPayDays}天/月"
+        }
+        val otRuleSummary = if (settings.salary.useCustomOvertimeRate) {
+            "自定义加班时薪 ¥${settings.salary.customOvertimeWindowHourlyRate.toInt()}/h"
+        } else {
+            "${settings.salary.weekdayMultiplier}x / ${settings.salary.weekendMultiplier}x / ${settings.salary.holidayMultiplier}x"
+        }
+
         SectionTitle("薪资与班次规则")
         ClockInCard(cornerRadius = 20.dp, contentPadding = 0.dp) {
             SettingsActionRow(
@@ -217,7 +233,7 @@ fun OtherScreen(
                 iconFg = ext.violet,
                 iconBg = ext.violetSoft,
                 title = "薪资与加班费参数",
-                subtitle = "月薪 ${formatCurrency(settings.salary.baseMonthlySalary, settings.hideSalaryAmount)} · ${settings.salary.weekdayMultiplier}x / ${settings.salary.weekendMultiplier}x / ${settings.salary.holidayMultiplier}x",
+                subtitle = "月薪 ${formatCurrency(settings.salary.baseMonthlySalary, settings.hideSalaryAmount)} · $payBasisSummary · $otRuleSummary",
                 onClick = onOpenSalaryConfig
             )
             HorizontalDivider(color = ext.cardBorder, modifier = Modifier.padding(horizontal = 14.dp))
@@ -226,8 +242,26 @@ fun OtherScreen(
                 iconFg = MaterialTheme.colorScheme.primary,
                 iconBg = MaterialTheme.colorScheme.primaryContainer,
                 title = "上下班班次设置",
-                subtitle = "${settings.shift.shiftName} ${settings.shift.formattedRange} · 弹性 ${settings.shift.flexibleLateMinutes}分钟",
+                subtitle = "${settings.shift.shiftName} ${settings.shift.formattedRange} · ${settings.shift.formattedRestSummary} · 弹性 ${settings.shift.flexibleLateMinutes}分",
                 onClick = onOpenShiftConfig
+            )
+            HorizontalDivider(color = ext.cardBorder, modifier = Modifier.padding(horizontal = 14.dp))
+            SettingsActionRow(
+                icon = Icons.Rounded.Schedule,
+                iconFg = ext.cyan,
+                iconBg = ext.cyanSoft,
+                title = "标准班加班时间设置",
+                subtitle = settings.shift.formattedOvertimeWindowSummary,
+                onClick = onOpenOvertimeWindowConfig
+            )
+            HorizontalDivider(color = ext.cardBorder, modifier = Modifier.padding(horizontal = 14.dp))
+            SettingsActionRow(
+                icon = Icons.Rounded.CalendarMonth,
+                iconFg = ext.green,
+                iconBg = ext.greenSoft,
+                title = "工作日设置",
+                subtitle = "${settings.shift.formattedWorkdaysSummary} · 每周 ${settings.shift.workdays.size} 天工作日",
+                onClick = onOpenWorkdaysConfig
             )
         }
 
@@ -334,7 +368,7 @@ fun OtherScreen(
         }
 
         Text(
-            text = "考勤打卡 单机版 v1.0.0 · Kotlin + Jetpack Compose + Glance",
+            text = "考勤打卡 单机版 v1.1.0 · Kotlin + Jetpack Compose + Glance",
             style = MaterialTheme.typography.labelSmall,
             color = ext.textMuted,
             modifier = Modifier

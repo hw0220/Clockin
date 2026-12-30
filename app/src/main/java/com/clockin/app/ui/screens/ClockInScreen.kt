@@ -101,11 +101,16 @@ fun ClockInScreen(
     val record = todayEvaluated?.record
     val hasIn = record?.clockInTime != null
     val hasOut = record?.clockOutTime != null
-    val isWeekend = AttendanceSalaryCalculator.isWeekend(today)
-    val isOvertimeNow = hasIn && !hasOut && (isWeekend || nowTime.isAfter(settings.shift.endTime.plusMinutes(settings.shift.overtimeThresholdMinutes.toLong())))
+    val isRestDay = settings.shift.isRestDay(today)
+    val liveWorkdayOtMins = if (hasIn && !hasOut && !isRestDay) {
+        AttendanceSalaryCalculator.calculateWorkdayOvertimeMinutes(record?.clockInTime, nowTime, settings.shift)
+    } else 0
+    val isOvertimeNow = hasIn && !hasOut && (
+        isRestDay || liveWorkdayOtMins >= settings.shift.overtimeThresholdMinutes
+    )
 
     val buttonLabel = when {
-        !hasIn && isWeekend -> "周末加班打卡"
+        !hasIn && isRestDay -> "休息日加班打卡"
         !hasIn -> "上班打卡"
         hasOut -> "更新下班卡"
         isOvertimeNow -> "加班下班打卡"
@@ -114,25 +119,36 @@ fun ClockInScreen(
 
     val buttonColors = when {
         hasOut -> listOf(Color(0xFF10B981), StatusGreen)
-        isOvertimeNow || isWeekend -> listOf(StatusViolet, Color(0xFF4F46E5))
+        isOvertimeNow || isRestDay -> listOf(StatusViolet, Color(0xFF4F46E5))
         else -> listOf(Color(0xFF3B82F6), BrandBlueDark)
     }
 
     val haloColor = when {
         hasOut -> StatusGreen
-        isOvertimeNow || isWeekend -> StatusViolet
+        isOvertimeNow || isRestDay -> StatusViolet
         else -> BrandBlue
     }
 
     val statusHint = when {
-        !hasIn && isWeekend -> "今日周末 · 打卡按 ${settings.salary.weekendMultiplier}x 倍率算加班费"
+        !hasIn && isRestDay -> {
+            if (settings.salary.useCustomOvertimeRate) {
+                "今日休息日 · 打卡按 ¥${settings.salary.customWeekendHourlyRate.toInt()}/h 算加班费"
+            } else {
+                "今日休息日 · 打卡按 ${settings.salary.weekendMultiplier}x 倍率算加班费"
+            }
+        }
         !hasIn -> "班次 ${settings.shift.formattedRange} · 本地极速记录"
         hasOut -> "今日已完成上下班打卡 · 工时 ${AttendanceSalaryCalculator.formatHours(todayEvaluated?.workHours ?: 0.0)}h"
         isOvertimeNow -> {
-            val extraMins = Duration.between(settings.shift.endTime, nowTime).toMinutes().coerceAtLeast(0L)
-            val estHours = (extraMins / 30L) * 0.5
-            val mult = if (isWeekend) settings.salary.weekendMultiplier else settings.salary.weekdayMultiplier
-            val estPay = estHours * settings.salary.hourlyRate * mult
+            val estHours = if (isRestDay) {
+                val mins = Duration.between(record?.clockInTime ?: nowTime, nowTime).toMinutes().coerceAtLeast(0L)
+                (mins / 30L) * 0.5
+            } else {
+                (liveWorkdayOtMins / 30) * 0.5
+            }
+            val otType = if (isRestDay) com.clockin.app.domain.model.OvertimeRateType.WEEKEND else com.clockin.app.domain.model.OvertimeRateType.WEEKDAY
+            val inWindow = !isRestDay && settings.shift.overtimeWindowEnabled && settings.shift.overtimePeriods.isNotEmpty()
+            val estPay = estHours * settings.salary.effectiveOvertimeHourlyRate(otType, inOvertimeWindow = inWindow)
             "已进入加班时段 · 预计今日加班费 +${formatCurrency(estPay, settings.hideSalaryAmount)}"
         }
         nowTime.isBefore(settings.shift.endTime) -> "未到下班时间 (${settings.shift.endTime.formatHm()}) · 误点将弹窗确认"
@@ -261,7 +277,7 @@ fun ClockInScreen(
                                 if (settings.reminder.hapticFeedbackEnabled) {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 }
-                                if (hasIn && !hasOut && !isWeekend && nowTime.isBefore(settings.shift.endTime)) {
+                                if (hasIn && !hasOut && !isRestDay && nowTime.isBefore(settings.shift.endTime)) {
                                     showEarlyLeaveConfirm = true
                                 } else {
                                     onPunchNow()
@@ -292,7 +308,7 @@ fun ClockInScreen(
                                     .padding(horizontal = 10.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = if (isOvertimeNow || isWeekend) "自动算加班费" else "单机极速打卡",
+                                    text = if (isOvertimeNow || isRestDay) "自动算加班费" else "单机极速打卡",
                                     color = Color.White,
                                     fontSize = 11.sp
                                 )

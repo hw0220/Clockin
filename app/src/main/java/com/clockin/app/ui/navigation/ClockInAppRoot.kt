@@ -39,9 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.clockin.app.ui.components.OvertimeWindowConfigBottomSheet
 import com.clockin.app.ui.components.QuickLogBottomSheet
 import com.clockin.app.ui.components.SalaryConfigBottomSheet
 import com.clockin.app.ui.components.ShiftConfigBottomSheet
+import com.clockin.app.ui.components.WorkdaysConfigBottomSheet
 import com.clockin.app.ui.screens.AttendanceScreen
 import com.clockin.app.ui.screens.CalendarScreen
 import com.clockin.app.ui.screens.ClockInScreen
@@ -78,6 +80,8 @@ fun ClockInAppRoot(
     var editingDate by remember { mutableStateOf<LocalDate?>(null) }
     var showSalarySheet by remember { mutableStateOf(false) }
     var showShiftSheet by remember { mutableStateOf(false) }
+    var showOvertimeWindowSheet by remember { mutableStateOf(false) }
+    var showWorkdaysSheet by remember { mutableStateOf(false) }
 
     // SAF File Launchers (zero storage permissions needed on Android 10-15)
     val csvExportLauncher = rememberLauncherForActivityResult(
@@ -194,6 +198,8 @@ fun ClockInAppRoot(
                         settings = uiState.settings,
                         onOpenSalaryConfig = { showSalarySheet = true },
                         onOpenShiftConfig = { showShiftSheet = true },
+                        onOpenOvertimeWindowConfig = { showOvertimeWindowSheet = true },
+                        onOpenWorkdaysConfig = { showWorkdaysSheet = true },
                         onPinWidget = { option ->
                             val ok = WidgetUpdater.requestPinWidget(context, option)
                             scope.launch {
@@ -256,8 +262,30 @@ fun ClockInAppRoot(
                 current = uiState.settings.shift,
                 onDismiss = { showShiftSheet = false },
                 onSave = { cfg ->
-                    viewModel.saveShiftConfig(cfg)
+                    viewModel.saveShiftConfig(cfg, "班次与休息时间已保存")
                     showShiftSheet = false
+                }
+            )
+        }
+
+        if (showOvertimeWindowSheet) {
+            OvertimeWindowConfigBottomSheet(
+                current = uiState.settings.shift,
+                onDismiss = { showOvertimeWindowSheet = false },
+                onSave = { cfg ->
+                    viewModel.saveShiftConfig(cfg, "标准班加班时间已保存")
+                    showOvertimeWindowSheet = false
+                }
+            )
+        }
+
+        if (showWorkdaysSheet) {
+            WorkdaysConfigBottomSheet(
+                current = uiState.settings.shift,
+                onDismiss = { showWorkdaysSheet = false },
+                onSave = { cfg ->
+                    viewModel.saveShiftConfig(cfg, "工作日设置已保存")
+                    showWorkdaysSheet = false
                 }
             )
         }

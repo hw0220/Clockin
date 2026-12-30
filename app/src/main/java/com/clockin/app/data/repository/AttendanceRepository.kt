@@ -59,7 +59,8 @@ class AttendanceRepository(
         now: LocalTime = LocalTime.now().withNano(0)
     ): PunchResult {
         val existing = dao.getByDate(date.toString())?.toDomain()
-        val isWeekend = AttendanceSalaryCalculator.isWeekend(date)
+        val settings = settingsDataStore.getSettingsOnce()
+        val isRestDay = settings.shift.isRestDay(date)
 
         val updated: AttendanceRecord
         val actionLabel: String
@@ -69,12 +70,12 @@ class AttendanceRepository(
                 date = date,
                 clockInTime = now,
                 clockOutTime = existing?.clockOutTime,
-                recordType = if (isWeekend) RecordType.OVERTIME_ONLY else RecordType.WORK,
-                overtimeRateType = if (isWeekend) OvertimeRateType.WEEKEND else OvertimeRateType.NONE,
-                note = existing?.note ?: if (isWeekend) "周末加班打卡" else "本地打卡",
+                recordType = if (isRestDay) RecordType.OVERTIME_ONLY else RecordType.WORK,
+                overtimeRateType = if (isRestDay) OvertimeRateType.WEEKEND else OvertimeRateType.NONE,
+                note = existing?.note ?: if (isRestDay) "休息日加班打卡" else "本地打卡",
                 updatedAtMillis = System.currentTimeMillis()
             )
-            actionLabel = if (isWeekend) "周末加班上班" else "上班打卡"
+            actionLabel = if (isRestDay) "休息日加班上班" else "上班打卡"
         } else {
             val wasClockedOut = existing.clockOutTime != null
             updated = existing.copy(
@@ -118,12 +119,13 @@ class AttendanceRepository(
      */
     suspend fun seedDemoDataForCurrentMonth(today: LocalDate = LocalDate.now()) {
         val month = YearMonth.from(today)
+        val settings = settingsDataStore.getSettingsOnce()
         val demoList = mutableListOf<AttendanceRecord>()
 
         for (day in 1 until today.dayOfMonth) {
             val d = month.atDay(day)
-            val weekend = AttendanceSalaryCalculator.isWeekend(d)
-            if (weekend) {
+            val restDay = settings.shift.isRestDay(d)
+            if (restDay) {
                 if (day == today.dayOfMonth - 4 || day == 13) {
                     demoList.add(
                         AttendanceRecord(

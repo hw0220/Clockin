@@ -38,43 +38,51 @@ class ReminderReceiver : BroadcastReceiver() {
             return
         }
 
-        // Skip weekend notifications by default
-        if (AttendanceSalaryCalculator.isWeekend(LocalDate.now())) return
-
         val type = intent.getStringExtra(ReminderScheduler.EXTRA_REMINDER_TYPE) ?: ReminderScheduler.TYPE_MORNING
-        val (title, text, notifId) = if (type == ReminderScheduler.TYPE_MORNING) {
-            Triple("上班打卡提醒", "快到上班时间啦，点击一键完成今日打卡", 2001)
-        } else {
-            Triple("下班打卡提醒", "已到下班时间，别忘了打下班卡哦", 2002)
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val app = context.applicationContext as ClockInApplication
+                val settings = app.repository.getSettingsOnce()
+                if (settings.shift.isRestDay(LocalDate.now())) return@launch
+
+                val (title, text, notifId) = if (type == ReminderScheduler.TYPE_MORNING) {
+                    Triple("上班打卡提醒", "快到上班时间啦，点击一键完成今日打卡", 2001)
+                } else {
+                    Triple("下班打卡提醒", "已到下班时间，别忘了打下班卡哦", 2002)
+                }
+
+                ensureChannel(context)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    return@launch
+                }
+
+                val openIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val contentPi = PendingIntent.getActivity(
+                    context,
+                    notifId,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+
+                val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_launcher_foreground)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setContentIntent(contentPi)
+                    .build()
+
+                NotificationManagerCompat.from(context).notify(notifId, notification)
+            } finally {
+                pendingResult.finish()
+            }
         }
-
-        ensureChannel(context)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-
-        val openIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val contentPi = PendingIntent.getActivity(
-            context,
-            notifId,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(contentPi)
-            .build()
-
-        NotificationManagerCompat.from(context).notify(notifId, notification)
     }
 
     private fun ensureChannel(context: Context) {
