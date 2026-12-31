@@ -368,7 +368,7 @@ fun OtherScreen(
         }
 
         Text(
-            text = "考勤打卡 单机版 v1.3.2 · Kotlin + Jetpack Compose + Glance",
+            text = "考勤打卡 单机版 v1.3.3 · Kotlin + Jetpack Compose + Glance",
             style = MaterialTheme.typography.labelSmall,
             color = ext.textMuted,
             modifier = Modifier

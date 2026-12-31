@@ -1,8 +1,13 @@
 package com.clockin.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,18 +22,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -64,7 +71,6 @@ private enum class AttendanceFilter(val label: String) {
     ALL("全部"),
     OVERTIME("加班"),
     ABNORMAL("异常"),
-    NORMAL("正常"),
     LEAVE("请假")
 }
 
@@ -79,7 +85,10 @@ fun AttendanceScreen(
     onEditDate: (LocalDate) -> Unit
 ) {
     val ext = LocalClockInColors.current
+    val currentMonth = YearMonth.now()
     var activeFilter by remember { mutableStateOf(AttendanceFilter.ALL) }
+    var showMonthPicker by remember { mutableStateOf(false) }
+    var expandedDate by remember(selectedMonth, activeFilter) { mutableStateOf<LocalDate?>(null) }
 
     val filtered = remember(monthRecords, activeFilter) {
         when (activeFilter) {
@@ -88,7 +97,6 @@ fun AttendanceScreen(
             AttendanceFilter.ABNORMAL -> monthRecords.filter {
                 it.status == DayStatus.LATE || it.status == DayStatus.EARLY_LEAVE || it.status == DayStatus.MISSING
             }
-            AttendanceFilter.NORMAL -> monthRecords.filter { it.status == DayStatus.NORMAL }
             AttendanceFilter.LEAVE -> monthRecords.filter { it.status == DayStatus.LEAVE }
         }
     }
@@ -96,13 +104,16 @@ fun AttendanceScreen(
     val abnormalCount = monthSummary.lateCount + monthSummary.earlyLeaveCount + monthSummary.missingCount
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 92.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Header + Month Switcher
-            item {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Fixed Sticky Top Section: Header + KPI Summary + 4 Filters
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Header + 本月 + Clickable Month Picker
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -115,35 +126,70 @@ fun AttendanceScreen(
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(horizontal = 4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        IconButton(
-                            onClick = { onMonthChange(selectedMonth.minusMonths(1)) },
-                            modifier = Modifier.size(32.dp)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                            modifier = Modifier.clickable { onMonthChange(currentMonth) }
                         ) {
-                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "上月", modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "本月",
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
                         }
-                        Text(
-                            text = "${selectedMonth.year}年${selectedMonth.monthValue}月",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        IconButton(
-                            onClick = { onMonthChange(selectedMonth.plusMonths(1)) },
-                            modifier = Modifier.size(32.dp)
+
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, ext.cardBorder)
                         ) {
-                            Icon(Icons.Rounded.ChevronRight, contentDescription = "下月", modifier = Modifier.size(18.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 2.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { onMonthChange(selectedMonth.minusMonths(1)) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "上月", modifier = Modifier.size(18.dp))
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { showMonthPicker = true }
+                                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = "${selectedMonth.year}年${selectedMonth.monthValue}月",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = "选择月份",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = ext.textMuted
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onMonthChange(selectedMonth.plusMonths(1)) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(Icons.Rounded.ChevronRight, contentDescription = "下月", modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
                     }
                 }
-            }
 
-            // 4-KPI Summary Card
-            item {
-                ClockInCard(contentPadding = 14.dp) {
+                // 4-KPI Summary Card
+                ClockInCard(contentPadding = 12.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
@@ -174,55 +220,87 @@ fun AttendanceScreen(
                         )
                     }
                 }
-            }
 
-            // Filter Chips
-            item {
+                // 4 Filter Pills (正常 removed)
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AttendanceFilter.entries.forEach { filter ->
+                        val active = activeFilter == filter
                         val suffix = when (filter) {
                             AttendanceFilter.ABNORMAL -> if (abnormalCount > 0) " ($abnormalCount)" else ""
                             else -> ""
                         }
-                        FilterChip(
-                            selected = activeFilter == filter,
-                            onClick = { activeFilter = filter },
-                            label = { Text("${filter.label}$suffix") }
-                        )
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { activeFilter = filter },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (active) MaterialTheme.colorScheme.primary else ext.cardBorder
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${filter.label}$suffix",
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else ext.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            // Empty State
-            if (filtered.isEmpty()) {
-                item {
-                    ClockInCard(contentPadding = 28.dp) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text("暂无匹配的本地考勤记录", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "可点击右下角「补录 / 记加班」，或在「其他」中一键加载演示数据",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.textMuted
-                            )
+            HorizontalDivider(color = ext.cardBorder, thickness = 1.dp)
+
+            // Independently Scrollable Compact Collapsible Records List
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 92.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (filtered.isEmpty()) {
+                    item {
+                        ClockInCard(contentPadding = 28.dp) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("暂无匹配的本地考勤记录", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "可点击右下角「补录 / 记加班」，或在「其他」中一键加载演示数据",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.textMuted
+                                )
+                            }
                         }
                     }
-                }
-            } else {
-                items(filtered, key = { it.record.date.toString() }) { item ->
-                    AttendanceRecordCard(
-                        evaluated = item,
-                        hideSalary = settings.hideSalaryAmount,
-                        onEdit = { onEditDate(item.record.date) }
-                    )
+                } else {
+                    items(filtered, key = { it.record.date.toString() }) { item ->
+                        val isExpanded = expandedDate == item.record.date
+                        CompactAttendanceRecordCard(
+                            evaluated = item,
+                            hideSalary = settings.hideSalaryAmount,
+                            expanded = isExpanded,
+                            onToggleExpand = {
+                                expandedDate = if (isExpanded) null else item.record.date
+                            },
+                            onEdit = { onEditDate(item.record.date) }
+                        )
+                    }
                 }
             }
         }
@@ -238,6 +316,18 @@ fun AttendanceScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
+        )
+    }
+
+    if (showMonthPicker) {
+        YearMonthPickerDialog(
+            currentMonth = selectedMonth,
+            todayMonth = currentMonth,
+            onDismiss = { showMonthPicker = false },
+            onConfirm = { picked ->
+                showMonthPicker = false
+                onMonthChange(picked)
+            }
         )
     }
 }
@@ -258,7 +348,7 @@ private fun KpiMetricItem(
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -272,133 +362,172 @@ private fun KpiMetricItem(
 }
 
 @Composable
-private fun AttendanceRecordCard(
+private fun CompactAttendanceRecordCard(
     evaluated: EvaluatedAttendance,
     hideSalary: Boolean,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
     onEdit: () -> Unit
 ) {
     val ext = LocalClockInColors.current
-    val (fg, bg) = statusColors(evaluated.status)
-    val rec = evaluated.record
-    val isAbnormal = evaluated.status == DayStatus.MISSING ||
-        evaluated.status == DayStatus.LATE ||
-        evaluated.status == DayStatus.EARLY_LEAVE
+    val (badgeFg, badgeBg) = statusColors(evaluated.status)
+    val inStr = evaluated.record.clockInTime.formatHm()
+    val outStr = evaluated.record.clockOutTime.formatHm()
+    val workStr = AttendanceSalaryCalculator.formatDuration(evaluated.workHours)
 
     ClockInCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onEdit),
-        cornerRadius = 18.dp,
-        contentPadding = 14.dp
+        cornerRadius = 16.dp,
+        contentPadding = 0.dp
     ) {
+        // Collapsed Summary Row (always visible, click to toggle expand/collapse)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = rec.date.chineseMonthDay(),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${rec.date.chineseWeekday()} · ${rec.recordType.label}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ext.textMuted
-                )
-            }
-            StatusPill(text = evaluated.statusBadge, fgColor = fg, bgColor = bg)
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        // Time Details Box
-        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(ext.subtleSurface)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(ext.green))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "上班 ${rec.clockInTime.formatHm()}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (rec.note.isNotBlank()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = rec.note,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ext.textMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val outDot = if (evaluated.status == DayStatus.MISSING) ext.red else MaterialTheme.colorScheme.primary
-                Box(Modifier.size(7.dp).clip(CircleShape).background(outDot))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "下班 ${rec.clockOutTime.formatHm()}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (evaluated.status == DayStatus.MISSING) ext.red else MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
+                .clickable(onClick = onToggleExpand)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "当日工时：${AttendanceSalaryCalculator.formatDuration(evaluated.workHours)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = ext.textMuted
-            )
-            when {
-                evaluated.estimatedOvertimePay > 0.0 -> {
-                    StatusPill(
-                        text = "加班费 +${formatCurrency(evaluated.estimatedOvertimePay, hideSalary)}",
-                        fgColor = ext.violet,
-                        bgColor = ext.violetSoft
-                    )
-                }
-                isAbnormal -> {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(ext.redSoft)
-                            .clickable(onClick = onEdit)
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = if (evaluated.status == DayStatus.MISSING) "立即补录" else "手动修正",
-                            color = ext.red,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-                else -> {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text(
-                        text = "点击编辑",
+                        text = evaluated.record.date.chineseMonthDay(),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = evaluated.record.date.chineseWeekday(),
                         style = MaterialTheme.typography.labelSmall,
                         color = ext.textMuted
                     )
+                }
+                Text(
+                    text = "$inStr - $outStr · $workStr",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ext.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                StatusPill(text = evaluated.statusBadge, fgColor = badgeFg, bgColor = badgeBg)
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (expanded) "收起" else "展开",
+                    tint = ext.textMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        // Expanded Details (Accordion)
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ext.subtleSurface.copy(alpha = 0.65f))
+            ) {
+                HorizontalDivider(color = ext.cardBorder)
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("上班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                            Text(inStr, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("下班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                            Text(outStr, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("当日工时", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                            Text(
+                                workStr,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (evaluated.record.note.isNotBlank()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("备注", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = evaluated.record.note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (evaluated.estimatedOvertimePay > 0.0) {
+                            StatusPill(
+                                text = "加班费 +${formatCurrency(evaluated.estimatedOvertimePay, hideSalary)}",
+                                fgColor = ext.violet,
+                                bgColor = ext.violetSoft
+                            )
+                        } else {
+                            Text(
+                                text = evaluated.record.recordType.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ext.textMuted
+                            )
+                        }
+                        Button(
+                            onClick = onEdit,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Text(
+                                text = if (evaluated.status == DayStatus.MISSING) "立即补录" else "编辑记录",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -298,7 +298,6 @@ fun StatsScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         MiniStatTile("总工时", AttendanceSalaryCalculator.formatDuration(summary.totalWorkHours), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                        MiniStatTile("日均", AttendanceSalaryCalculator.formatDuration(summary.averageWorkHours), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
                         MiniStatTile("加班", AttendanceSalaryCalculator.formatDuration(summary.totalOvertimeHours), ext.violet, Modifier.weight(1f))
                     }
                 }
@@ -477,7 +476,7 @@ private fun MiniStatTile(label: String, value: String, valueColor: Color, modifi
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(text = label, fontSize = 10.sp, color = ext.textMuted)
     }
 }

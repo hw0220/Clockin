@@ -7,8 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,7 +78,6 @@ private enum class CalendarFilterStatus(val label: String) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(
     selectedMonth: YearMonth,
@@ -416,174 +413,106 @@ fun CalendarScreen(
             }
         }
 
-        // Bottom Card: Multi-Select Summary OR Single Day Detail
-        if (hasStatusFilter) {
-            ClockInCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
-                val filterTags = CalendarFilterStatus.entries
-                    .filter { it in selectedStatuses }
-                    .joinToString(" + ") { it.label }
+        // Selected Day Detail Card (always shown, even when status filters are active)
+        ClockInCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+            val status = selectedEval?.status
+                ?: if (settings.shift.isRestDay(selectedDate)) DayStatus.REST
+                else if (selectedDate.isAfter(today)) DayStatus.FUTURE
+                else DayStatus.REST
+            val (fg, bg) = statusColors(status)
+            val badgeText = selectedEval?.statusBadge ?: status.label
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "${selectedDate.chineseMonthDay()}（${selectedDate.chineseWeekday()}）",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    val otText = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) {
+                        "预估加班费 +${formatCurrency(selectedEval!!.estimatedOvertimePay, settings.hideSalaryAmount)}（${selectedEval.effectiveOvertimeRate.label}）"
+                    } else {
+                        "班次：${settings.shift.shiftName} ${settings.shift.formattedRange}"
+                    }
+                    Text(
+                        text = otText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) ext.violet else ext.textMuted
+                    )
+                }
+                StatusPill(text = badgeText, fgColor = fg, bgColor = bg)
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(ext.subtleSurface)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "状态筛选：$filterTags",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${selectedMonth.year}年${selectedMonth.monthValue}月 共选中 ${matchedEntries.size} 天（点击日期看详情）",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.textMuted
-                        )
-                    }
-                    TextButton(onClick = { selectedStatuses = emptySet() }) {
-                        Text("清空")
-                    }
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                if (matchedEntries.isEmpty()) {
+                    Text("上班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
                     Text(
-                        text = "本月暂无所选状态的考勤记录",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.textMuted,
-                        modifier = Modifier.padding(vertical = 6.dp)
+                        text = selectedEval?.record?.clockInTime.formatHms(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
                     )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        matchedEntries.forEach { (date, _, filter) ->
-                            val c = statusColor(filter)
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = c.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, c.copy(alpha = 0.65f)),
-                                modifier = Modifier.clickable {
-                                    selectedStatuses = emptySet()
-                                    onSelectDate(date)
-                                }
-                            ) {
-                                Text(
-                                    text = "${date.monthValue}/${date.dayOfMonth} · ${filter.label}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = c,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("下班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                    Text(
+                        text = selectedEval?.record?.clockOutTime.formatHms(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("当日有效工时", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                    Text(
+                        text = AttendanceSalaryCalculator.formatDuration(selectedEval?.workHours ?: 0.0),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
-        } else {
-            // Selected Day Detail Card
-            ClockInCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
-                val status = selectedEval?.status
-                    ?: if (settings.shift.isRestDay(selectedDate)) DayStatus.REST
-                    else if (selectedDate.isAfter(today)) DayStatus.FUTURE
-                    else DayStatus.REST
-                val (fg, bg) = statusColors(status)
-                val badgeText = selectedEval?.statusBadge ?: status.label
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = selectedEval?.record?.note?.ifBlank { "点击右侧按钮可手动补录或添加备注" }
+                        ?: "当日无打卡记录",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ext.textMuted,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { onEditDate(selectedDate) },
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = "${selectedDate.chineseMonthDay()}（${selectedDate.chineseWeekday()}）",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                        val otText = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) {
-                            "预估加班费 +${formatCurrency(selectedEval!!.estimatedOvertimePay, settings.hideSalaryAmount)}（${selectedEval.effectiveOvertimeRate.label}）"
-                        } else {
-                            "班次：${settings.shift.shiftName} ${settings.shift.formattedRange}"
-                        }
-                        Text(
-                            text = otText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) ext.violet else ext.textMuted
-                        )
-                    }
-                    StatusPill(text = badgeText, fgColor = fg, bgColor = bg)
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(ext.subtleSurface)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("上班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
-                        Text(
-                            text = selectedEval?.record?.clockInTime.formatHms(),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("下班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
-                        Text(
-                            text = selectedEval?.record?.clockOutTime.formatHms(),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("当日有效工时", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
-                        Text(
-                            text = AttendanceSalaryCalculator.formatDuration(selectedEval?.workHours ?: 0.0),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = selectedEval?.record?.note?.ifBlank { "点击右侧按钮可手动补录或添加备注" }
-                            ?: "当日无打卡记录",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.textMuted,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = { onEditDate(selectedDate) },
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(if (selectedEval == null || selectedEval.status == DayStatus.MISSING) "立即补录" else "编辑记录")
-                    }
+                    Text(if (selectedEval == null || selectedEval.status == DayStatus.MISSING) "立即补录" else "编辑记录")
                 }
             }
         }
@@ -604,7 +533,7 @@ fun CalendarScreen(
 }
 
 @Composable
-private fun YearMonthPickerDialog(
+internal fun YearMonthPickerDialog(
     currentMonth: YearMonth,
     todayMonth: YearMonth,
     onDismiss: () -> Unit,
