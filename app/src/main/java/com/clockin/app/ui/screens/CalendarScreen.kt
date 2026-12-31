@@ -1,10 +1,14 @@
 package com.clockin.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,15 +24,25 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +64,23 @@ import com.clockin.app.ui.theme.LocalClockInColors
 import java.time.LocalDate
 import java.time.YearMonth
 
+private enum class CalendarFilterStatus(val label: String) {
+    NORMAL("正常"),
+    OVERTIME("加班"),
+    LATE("迟到"),
+    MISSING("漏卡"),
+    LEAVE("请假");
+
+    fun matches(status: DayStatus?): Boolean = when (this) {
+        NORMAL -> status == DayStatus.NORMAL
+        OVERTIME -> status == DayStatus.OVERTIME
+        LATE -> status == DayStatus.LATE || status == DayStatus.EARLY_LEAVE
+        MISSING -> status == DayStatus.MISSING
+        LEAVE -> status == DayStatus.LEAVE
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(
     selectedMonth: YearMonth,
@@ -65,6 +96,36 @@ fun CalendarScreen(
     val firstDayOfMonth = selectedMonth.atDay(1)
     val leadingBlanks = firstDayOfMonth.dayOfWeek.value - 1 // Mon=1 -> 0 blanks
     val daysInMonth = selectedMonth.lengthOfMonth()
+
+    var showMonthPicker by remember { mutableStateOf(false) }
+    var selectedStatuses by remember { mutableStateOf(setOf<CalendarFilterStatus>()) }
+
+    fun statusColor(filter: CalendarFilterStatus): Color = when (filter) {
+        CalendarFilterStatus.NORMAL -> ext.green
+        CalendarFilterStatus.OVERTIME -> ext.violet
+        CalendarFilterStatus.LATE -> ext.amber
+        CalendarFilterStatus.MISSING -> ext.red
+        CalendarFilterStatus.LEAVE -> ext.cyan
+    }
+
+    fun filterForDayStatus(status: DayStatus?): CalendarFilterStatus? =
+        CalendarFilterStatus.entries.firstOrNull { it.matches(status) }
+
+    val hasStatusFilter = selectedStatuses.isNotEmpty()
+    val matchedEntries = remember(selectedMonth, monthRecordsMap, selectedStatuses) {
+        if (selectedStatuses.isEmpty()) {
+            emptyList()
+        } else {
+            (1..daysInMonth).mapNotNull { day ->
+                val date = selectedMonth.atDay(day)
+                val eval = monthRecordsMap[date]
+                val matchedFilter = filterForDayStatus(eval?.status)
+                if (matchedFilter != null && matchedFilter in selectedStatuses) {
+                    Triple(date, eval!!, matchedFilter)
+                } else null
+            }
+        }
+    }
 
     val selectedEval = monthRecordsMap[selectedDate]
 
@@ -88,49 +149,69 @@ fun CalendarScreen(
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                        .clickable {
-                            onMonthChange(YearMonth.from(today))
-                            onSelectDate(today)
-                        }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                // Capsule "今天" button
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                    modifier = Modifier.clickable {
+                        selectedStatuses = emptySet()
+                        onMonthChange(YearMonth.from(today))
+                        onSelectDate(today)
+                    }
                 ) {
                     Text(
-                        text = "今",
+                        text = "今天",
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                     )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 4.dp)
+                // Clickable Year-Month Selector Capsule
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, ext.cardBorder)
                 ) {
-                    IconButton(
-                        onClick = { onMonthChange(selectedMonth.minusMonths(1)) },
-                        modifier = Modifier.size(32.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 2.dp)
                     ) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "上月", modifier = Modifier.size(18.dp))
-                    }
-                    Text(
-                        text = "${selectedMonth.year}年${selectedMonth.monthValue}月",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    IconButton(
-                        onClick = { onMonthChange(selectedMonth.plusMonths(1)) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "下月", modifier = Modifier.size(18.dp))
+                        IconButton(
+                            onClick = { onMonthChange(selectedMonth.minusMonths(1)) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "上月", modifier = Modifier.size(18.dp))
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { showMonthPicker = true }
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "${selectedMonth.year}年${selectedMonth.monthValue}月",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "选择月份",
+                                modifier = Modifier.size(16.dp),
+                                tint = ext.textMuted
+                            )
+                        }
+                        IconButton(
+                            onClick = { onMonthChange(selectedMonth.plusMonths(1)) },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = "下月", modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -160,27 +241,25 @@ fun CalendarScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (r in 0 until rows) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         for (c in 0 until 7) {
                             val cellIdx = r * 7 + c
                             val dayNum = cellIdx - leadingBlanks + 1
                             if (dayNum < 1 || dayNum > daysInMonth) {
-                                Spacer(modifier = Modifier.weight(1f).height(46.dp))
+                                Spacer(modifier = Modifier.weight(1f).height(48.dp))
                             } else {
                                 val date = selectedMonth.atDay(dayNum)
                                 val eval = monthRecordsMap[date]
-                                val isSel = date == selectedDate
+                                val matchedFilter = filterForDayStatus(eval?.status)
+                                val isMultiHit = hasStatusFilter && matchedFilter != null && matchedFilter in selectedStatuses
+                                val isSel = !hasStatusFilter && date == selectedDate
                                 val isToday = date == today
                                 val isRestDay = settings.shift.isRestDay(date)
 
-                                val dotColor = when (eval?.status) {
-                                    DayStatus.NORMAL -> ext.green
-                                    DayStatus.OVERTIME -> ext.violet
-                                    DayStatus.LATE, DayStatus.EARLY_LEAVE -> ext.amber
-                                    DayStatus.MISSING -> ext.red
-                                    DayStatus.LEAVE -> ext.cyan
-                                    else -> Color.Transparent
-                                }
+                                val dotColor = matchedFilter?.let { statusColor(it) } ?: Color.Transparent
 
                                 val subLabel = when {
                                     isToday -> "今天"
@@ -188,23 +267,33 @@ fun CalendarScreen(
                                     eval?.status == DayStatus.LEAVE -> "休假"
                                     eval?.status == DayStatus.MISSING -> "漏卡"
                                     eval?.status == DayStatus.LATE -> "迟到"
+                                    eval?.status == DayStatus.EARLY_LEAVE -> "早退"
                                     isRestDay -> "休"
                                     else -> ""
                                 }
+
+                                val cellBg = when {
+                                    isSel -> MaterialTheme.colorScheme.primary
+                                    isMultiHit -> dotColor.copy(alpha = 0.20f)
+                                    !hasStatusFilter && isToday -> MaterialTheme.colorScheme.primaryContainer
+                                    else -> Color.Transparent
+                                }
+                                val cellBorderMod = if (isMultiHit) {
+                                    Modifier.border(1.5.dp, dotColor, RoundedCornerShape(12.dp))
+                                } else Modifier
 
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
+                                        .alpha(if (hasStatusFilter && !isMultiHit) 0.32f else 1f)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            when {
-                                                isSel -> MaterialTheme.colorScheme.primary
-                                                isToday -> MaterialTheme.colorScheme.primaryContainer
-                                                else -> Color.Transparent
-                                            }
-                                        )
-                                        .clickable { onSelectDate(date) }
+                                        .background(cellBg)
+                                        .then(cellBorderMod)
+                                        .clickable {
+                                            selectedStatuses = emptySet()
+                                            onSelectDate(date)
+                                        }
                                         .padding(vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
@@ -215,6 +304,7 @@ fun CalendarScreen(
                                         fontWeight = FontWeight.Bold,
                                         color = when {
                                             isSel -> Color.White
+                                            isMultiHit -> dotColor
                                             isRestDay -> ext.textMuted
                                             else -> MaterialTheme.colorScheme.onSurface
                                         }
@@ -224,7 +314,11 @@ fun CalendarScreen(
                                             text = subLabel,
                                             fontSize = 9.sp,
                                             lineHeight = 10.sp,
-                                            color = if (isSel) Color.White.copy(alpha = 0.9f) else ext.textMuted
+                                            color = when {
+                                                isSel -> Color.White.copy(alpha = 0.9f)
+                                                isMultiHit -> dotColor
+                                                else -> ext.textMuted
+                                            }
                                         )
                                     }
                                     Spacer(Modifier.height(2.dp))
@@ -245,131 +339,372 @@ fun CalendarScreen(
             HorizontalDivider(color = ext.cardBorder)
             Spacer(Modifier.height(8.dp))
 
-            // Legend Strip
+            if (hasStatusFilter) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "已选 ${selectedStatuses.size} 种状态 · 共命中 ${matchedEntries.size} 天",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "清空筛选",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ext.textMuted,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { selectedStatuses = emptySet() }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            // 5 Interactive Multi-Select Status Pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                LegendDot("正常", ext.green)
-                LegendDot("加班", ext.violet)
-                LegendDot("迟到", ext.amber)
-                LegendDot("漏卡", ext.red)
-                LegendDot("请假", ext.cyan)
+                CalendarFilterStatus.entries.forEach { filter ->
+                    val active = filter in selectedStatuses
+                    val color = statusColor(filter)
+                    val count = monthRecordsMap.values.count { filter.matches(it.status) }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable {
+                                selectedStatuses = if (active) {
+                                    selectedStatuses - filter
+                                } else {
+                                    selectedStatuses + filter
+                                }
+                            },
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (active) color.copy(alpha = 0.16f) else ext.subtleSurface,
+                        border = BorderStroke(
+                            width = if (active) 1.2.dp else 1.dp,
+                            color = if (active) color else ext.cardBorder
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = if (active) "${filter.label}$count" else filter.label,
+                                fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) color else ext.textMuted,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        // Selected Day Detail Card
-        ClockInCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
-            val status = selectedEval?.status
-                ?: if (settings.shift.isRestDay(selectedDate)) DayStatus.REST
-                else if (selectedDate.isAfter(today)) DayStatus.FUTURE
-                else DayStatus.REST
-            val (fg, bg) = statusColors(status)
-            val badgeText = selectedEval?.statusBadge ?: status.label
+        // Bottom Card: Multi-Select Summary OR Single Day Detail
+        if (hasStatusFilter) {
+            ClockInCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+                val filterTags = CalendarFilterStatus.entries
+                    .filter { it in selectedStatuses }
+                    .joinToString(" + ") { it.label }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "${selectedDate.chineseMonthDay()}（${selectedDate.chineseWeekday()}）",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    val otText = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) {
-                        "预估加班费 +${formatCurrency(selectedEval!!.estimatedOvertimePay, settings.hideSalaryAmount)}（${selectedEval.effectiveOvertimeRate.label}）"
-                    } else {
-                        "班次：${settings.shift.shiftName} ${settings.shift.formattedRange}"
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "状态筛选：$filterTags",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${selectedMonth.year}年${selectedMonth.monthValue}月 共选中 ${matchedEntries.size} 天（点击日期看详情）",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.textMuted
+                        )
                     }
+                    TextButton(onClick = { selectedStatuses = emptySet() }) {
+                        Text("清空")
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                if (matchedEntries.isEmpty()) {
                     Text(
-                        text = otText,
+                        text = "本月暂无所选状态的考勤记录",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) ext.violet else ext.textMuted
+                        color = ext.textMuted,
+                        modifier = Modifier.padding(vertical = 6.dp)
                     )
-                }
-                StatusPill(text = badgeText, fgColor = fg, bgColor = bg)
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(ext.subtleSurface)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("上班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
-                    Text(
-                        text = selectedEval?.record?.clockInTime.formatHms(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("下班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
-                    Text(
-                        text = selectedEval?.record?.clockOutTime.formatHms(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("当日有效工时", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
-                    Text(
-                        text = AttendanceSalaryCalculator.formatDuration(selectedEval?.workHours ?: 0.0),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        matchedEntries.forEach { (date, _, filter) ->
+                            val c = statusColor(filter)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = c.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, c.copy(alpha = 0.65f)),
+                                modifier = Modifier.clickable {
+                                    selectedStatuses = emptySet()
+                                    onSelectDate(date)
+                                }
+                            ) {
+                                Text(
+                                    text = "${date.monthValue}/${date.dayOfMonth} · ${filter.label}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
+        } else {
+            // Selected Day Detail Card
+            ClockInCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+                val status = selectedEval?.status
+                    ?: if (settings.shift.isRestDay(selectedDate)) DayStatus.REST
+                    else if (selectedDate.isAfter(today)) DayStatus.FUTURE
+                    else DayStatus.REST
+                val (fg, bg) = statusColors(status)
+                val badgeText = selectedEval?.statusBadge ?: status.label
 
-            Spacer(Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = selectedEval?.record?.note?.ifBlank { "点击右侧按钮可手动补录或添加备注" }
-                        ?: "当日无打卡记录",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ext.textMuted,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { onEditDate(selectedDate) },
-                    shape = RoundedCornerShape(12.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(if (selectedEval == null || selectedEval.status == DayStatus.MISSING) "立即补录" else "编辑记录")
+                    Column {
+                        Text(
+                            text = "${selectedDate.chineseMonthDay()}（${selectedDate.chineseWeekday()}）",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        val otText = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) {
+                            "预估加班费 +${formatCurrency(selectedEval!!.estimatedOvertimePay, settings.hideSalaryAmount)}（${selectedEval.effectiveOvertimeRate.label}）"
+                        } else {
+                            "班次：${settings.shift.shiftName} ${settings.shift.formattedRange}"
+                        }
+                        Text(
+                            text = otText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) ext.violet else ext.textMuted
+                        )
+                    }
+                    StatusPill(text = badgeText, fgColor = fg, bgColor = bg)
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(ext.subtleSurface)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("上班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                        Text(
+                            text = selectedEval?.record?.clockInTime.formatHms(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("下班打卡", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                        Text(
+                            text = selectedEval?.record?.clockOutTime.formatHms(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("当日有效工时", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                        Text(
+                            text = AttendanceSalaryCalculator.formatDuration(selectedEval?.workHours ?: 0.0),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = selectedEval?.record?.note?.ifBlank { "点击右侧按钮可手动补录或添加备注" }
+                            ?: "当日无打卡记录",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.textMuted,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = { onEditDate(selectedDate) },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(if (selectedEval == null || selectedEval.status == DayStatus.MISSING) "立即补录" else "编辑记录")
+                    }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
     }
+
+    if (showMonthPicker) {
+        YearMonthPickerDialog(
+            currentMonth = selectedMonth,
+            todayMonth = YearMonth.from(today),
+            onDismiss = { showMonthPicker = false },
+            onConfirm = { picked ->
+                showMonthPicker = false
+                onMonthChange(picked)
+            }
+        )
+    }
 }
 
 @Composable
-private fun LegendDot(label: String, color: Color) {
+private fun YearMonthPickerDialog(
+    currentMonth: YearMonth,
+    todayMonth: YearMonth,
+    onDismiss: () -> Unit,
+    onConfirm: (YearMonth) -> Unit
+) {
     val ext = LocalClockInColors.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
-        Text(text = label, fontSize = 11.sp, color = ext.textMuted)
-    }
+    var pickerYear by remember(currentMonth) { mutableIntStateOf(currentMonth.year) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "选择年月",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = ext.subtleSurface,
+                    border = BorderStroke(1.dp, ext.cardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { pickerYear-- }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = "上一年")
+                        }
+                        Text(
+                            text = "${pickerYear}年",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        IconButton(onClick = { pickerYear++ }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = "下一年")
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (row in 0 until 3) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            for (col in 0 until 4) {
+                                val m = row * 4 + col + 1
+                                val ym = YearMonth.of(pickerYear, m)
+                                val isSel = ym == currentMonth
+                                val isThisMonth = ym == todayMonth
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { onConfirm(ym) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = when {
+                                        isSel -> MaterialTheme.colorScheme.primary
+                                        isThisMonth -> MaterialTheme.colorScheme.primaryContainer
+                                        else -> ext.subtleSurface
+                                    },
+                                    border = BorderStroke(
+                                        width = 1.dp,
+                                        color = if (isSel || isThisMonth) MaterialTheme.colorScheme.primary else ext.cardBorder
+                                    )
+                                ) {
+                                    Text(
+                                        text = "${m}月",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                        color = when {
+                                            isSel -> Color.White
+                                            isThisMonth -> MaterialTheme.colorScheme.onPrimaryContainer
+                                            else -> MaterialTheme.colorScheme.onSurface
+                                        },
+                                        modifier = Modifier.padding(vertical = 10.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onConfirm(todayMonth) }) {
+                Text("回到本月")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消")
+            }
+        }
+    )
 }
