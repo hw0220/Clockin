@@ -48,9 +48,11 @@ fun LocalDate.chineseMonthDay(): String = "${monthValue}月${dayOfMonth}日"
 
 fun formatCurrency(amount: Double, hidden: Boolean = false): String {
     if (hidden) return "¥****"
+    val rounded = (amount * 100.0).roundToInt() / 100.0
     val nf = NumberFormat.getNumberInstance(Locale.CHINA)
-    nf.maximumFractionDigits = 0
-    return "¥${nf.format(amount.roundToInt())}"
+    nf.minimumFractionDigits = 0
+    nf.maximumFractionDigits = 2
+    return "¥${nf.format(rounded)}"
 }
 
 @Composable

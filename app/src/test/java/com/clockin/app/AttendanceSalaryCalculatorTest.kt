@@ -440,4 +440,38 @@ class AttendanceSalaryCalculatorTest {
         assertEquals("1小时45分", AttendanceSalaryCalculator.formatDuration(eval119.overtimeHours))
         assertEquals("9小时45分", AttendanceSalaryCalculator.formatDuration(eval119.workHours))
     }
+
+    @Test
+    fun salaryEstimatePreservesDecimalOvertimePayWithoutRoundingToInteger() {
+        val windowedShift = shift.copy(
+            restPeriods = listOf(TimeRange(12, 30, 13, 30), TimeRange(18, 0, 18, 30)),
+            overtimeThresholdMinutes = 15,
+            overtimeStepMinutes = 15,
+            overtimeWindowEnabled = true,
+            overtimePeriods = listOf(TimeRange(18, 30, 23, 59))
+        )
+        val rate15Salary = salary.copy(
+            baseMonthlySalary = 12000.0,
+            monthlyAllowance = 0.0,
+            useCustomOvertimeRate = true,
+            customOvertimeWindowHourlyRate = 15.0
+        )
+        val rec = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 29),
+            clockInTime = LocalTime.of(8, 56, 0),
+            clockOutTime = LocalTime.of(21, 7, 0), // 2.5h OT * 15 = 37.5
+            recordType = RecordType.WORK
+        )
+        val eval = AttendanceSalaryCalculator.evaluateRecord(
+            record = rec,
+            shift = windowedShift,
+            salary = rate15Salary,
+            today = LocalDate.of(2026, 12, 30)
+        )
+        val est = AttendanceSalaryCalculator.calculateSalaryEstimate(1, listOf(eval), rate15Salary)
+        assertEquals(2.5, est.weekdayOtHours, 0.001)
+        assertEquals(37.5, est.weekdayOtPay, 0.001)
+        assertEquals(37.5, est.totalOtPay, 0.001)
+        assertEquals(12037.5, est.estimatedTotal, 0.001)
+    }
 }

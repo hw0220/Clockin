@@ -384,28 +384,28 @@ object AttendanceSalaryCalculator {
             evaluatedList.filter { it.effectiveOvertimeRate == OvertimeRateType.HOLIDAY }.sumOf { it.overtimeHours }
         )
 
-        val wdPay = evaluatedList
-            .filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKDAY }
-            .sumOf { it.estimatedOvertimePay }
-            .roundToInt()
-            .toDouble()
-        val wePay = evaluatedList
-            .filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKEND }
-            .sumOf { it.estimatedOvertimePay }
-            .roundToInt()
-            .toDouble()
-        val hdPay = evaluatedList
-            .filter { it.effectiveOvertimeRate == OvertimeRateType.HOLIDAY }
-            .sumOf { it.estimatedOvertimePay }
-            .roundToInt()
-            .toDouble()
-        val totalOtPay = wdPay + wePay + hdPay
+        val wdPay = roundTwoDecimals(
+            evaluatedList
+                .filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKDAY }
+                .sumOf { it.estimatedOvertimePay }
+        )
+        val wePay = roundTwoDecimals(
+            evaluatedList
+                .filter { it.effectiveOvertimeRate == OvertimeRateType.WEEKEND }
+                .sumOf { it.estimatedOvertimePay }
+        )
+        val hdPay = roundTwoDecimals(
+            evaluatedList
+                .filter { it.effectiveOvertimeRate == OvertimeRateType.HOLIDAY }
+                .sumOf { it.estimatedOvertimePay }
+        )
+        val totalOtPay = roundTwoDecimals(wdPay + wePay + hdPay)
         val totalOtHours = roundToMinuteHours(wdHours + weHours + hdHours)
 
-        val base = (salary.baseMonthlySalary * periodMonths).roundToInt().toDouble()
-        val allowance = (salary.monthlyAllowance * periodMonths).roundToInt().toDouble()
-        val deduction = evaluatedList.sumOf { it.leaveDeduction }.roundToInt().toDouble()
-        val estimatedTotal = max(0.0, base + totalOtPay + allowance - deduction)
+        val base = roundTwoDecimals(salary.baseMonthlySalary * periodMonths)
+        val allowance = roundTwoDecimals(salary.monthlyAllowance * periodMonths)
+        val deduction = roundTwoDecimals(evaluatedList.sumOf { it.leaveDeduction })
+        val estimatedTotal = roundTwoDecimals(max(0.0, base + totalOtPay + allowance - deduction))
 
         return SalaryEstimate(
             periodMonths = periodMonths,
@@ -442,6 +442,8 @@ object AttendanceSalaryCalculator {
     }
 
     private fun roundOneDecimal(value: Double): Double = (value * 10.0).roundToInt() / 10.0
+
+    private fun roundTwoDecimals(value: Double): Double = (value * 100.0).roundToInt() / 100.0
 
     private fun roundToMinuteHours(hours: Double): Double = (hours * 60.0).roundToInt() / 60.0
 

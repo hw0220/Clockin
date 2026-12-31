@@ -116,36 +116,6 @@ fun StatsScreen(
             }
         }
 
-        // M3 Segmented Period Switch
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(ext.subtleSurface)
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            StatsPeriod.entries.forEach { p ->
-                val active = period == p
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (active) MaterialTheme.colorScheme.surface else Color.Transparent)
-                        .clickable { onPeriodChange(p) }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = p.label,
-                        fontSize = 13.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) MaterialTheme.colorScheme.primary else ext.textMuted
-                    )
-                }
-            }
-        }
-
         // HERO CARD: Salary & Overtime Pay Estimator
         Column(
             modifier = Modifier
@@ -269,24 +239,6 @@ fun StatsScreen(
                     valueColor = Color.White,
                     highlight = false,
                     modifier = Modifier.weight(1f)
-                )
-            }
-
-            HorizontalDivider(color = Color.White.copy(alpha = 0.18f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "平日: ${AttendanceSalaryCalculator.formatDuration(salaryEstimate.weekdayOtHours)} (${formatCurrency(salaryEstimate.weekdayOtPay, settings.hideSalaryAmount)})",
-                    color = Color.White.copy(alpha = 0.88f),
-                    fontSize = 11.sp
-                )
-                Text(
-                    text = "周末: ${AttendanceSalaryCalculator.formatDuration(salaryEstimate.weekendOtHours)} (${formatCurrency(salaryEstimate.weekendOtPay, settings.hideSalaryAmount)})",
-                    color = Color.White.copy(alpha = 0.88f),
-                    fontSize = 11.sp
                 )
             }
         }
@@ -525,7 +477,7 @@ private fun MiniStatTile(label: String, value: String, valueColor: Color, modifi
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(text = value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = valueColor, maxLines = 1)
+        Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(text = label, fontSize = 10.sp, color = ext.textMuted)
     }
 }
