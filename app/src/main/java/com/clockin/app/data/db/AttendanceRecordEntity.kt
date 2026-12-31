@@ -17,6 +17,7 @@ data class AttendanceRecordEntity(
     val recordType: String = RecordType.WORK.name,
     val manualOvertimeHours: Double = 0.0,
     val overtimeRateType: String = OvertimeRateType.NONE.name,
+    val leaveHours: Double = 0.0,
     val note: String = "",
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
@@ -28,6 +29,7 @@ fun AttendanceRecordEntity.toDomain(): AttendanceRecord = AttendanceRecord(
     recordType = runCatching { RecordType.valueOf(recordType) }.getOrDefault(RecordType.WORK),
     manualOvertimeHours = manualOvertimeHours,
     overtimeRateType = runCatching { OvertimeRateType.valueOf(overtimeRateType) }.getOrDefault(OvertimeRateType.NONE),
+    leaveHours = leaveHours,
     note = note,
     updatedAtMillis = updatedAtMillis
 )
@@ -39,6 +41,7 @@ fun AttendanceRecord.toEntity(): AttendanceRecordEntity = AttendanceRecordEntity
     recordType = recordType.name,
     manualOvertimeHours = manualOvertimeHours,
     overtimeRateType = overtimeRateType.name,
+    leaveHours = leaveHours,
     note = note,
     updatedAtMillis = updatedAtMillis
 )

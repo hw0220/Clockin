@@ -47,6 +47,7 @@ data class AttendanceRecord(
     val recordType: RecordType = RecordType.WORK,
     val manualOvertimeHours: Double = 0.0,
     val overtimeRateType: OvertimeRateType = OvertimeRateType.NONE,
+    val leaveHours: Double = 0.0,
     val note: String = "",
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
@@ -61,7 +62,8 @@ data class EvaluatedAttendance(
     val estimatedOvertimePay: Double,
     val lateMinutes: Int,
     val earlyLeaveMinutes: Int,
-    val leaveDeduction: Double
+    val leaveDeduction: Double,
+    val leaveHours: Double = 0.0
 )
 
 data class PeriodStatsSummary(
@@ -71,8 +73,11 @@ data class PeriodStatsSummary(
     val normalDays: Int,
     val lateCount: Int,
     val earlyLeaveCount: Int,
+    val totalLateMinutes: Int = 0,
+    val totalEarlyLeaveMinutes: Int = 0,
     val missingCount: Int,
     val leaveDays: Int,
+    val leaveHours: Double = 0.0,
     val totalWorkHours: Double,
     val averageWorkHours: Double,
     val weekdayOvertimeHours: Double,

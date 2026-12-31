@@ -474,4 +474,46 @@ class AttendanceSalaryCalculatorTest {
         assertEquals(37.5, est.totalOtPay, 0.001)
         assertEquals(12037.5, est.estimatedTotal, 0.001)
     }
+
+    @Test
+    fun periodStatsTracksTotalLateEarlyMinutesAndLeaveHours() {
+        val lateRec = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 28), // Mon: late 20m (>15m flex)
+            clockInTime = LocalTime.of(9, 20, 0),
+            clockOutTime = LocalTime.of(18, 0, 0),
+            recordType = RecordType.WORK
+        )
+        val earlyRec = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 29), // Tue: early leave 15m
+            clockInTime = LocalTime.of(9, 0, 0),
+            clockOutTime = LocalTime.of(17, 45, 0),
+            recordType = RecordType.WORK
+        )
+        val halfDayLeave = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 30), // Wed: 4h paid leave
+            recordType = RecordType.PAID_LEAVE,
+            leaveHours = 4.0
+        )
+        val fullDayLegacyLeave = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 31), // Thu: legacy leaveHours=0 -> defaults to 8h
+            recordType = RecordType.PAID_LEAVE,
+            leaveHours = 0.0
+        )
+
+        val stats = AttendanceSalaryCalculator.calculatePeriodStats(
+            periodLabel = "Dec2026",
+            startDate = LocalDate.of(2026, 12, 1),
+            endDate = LocalDate.of(2026, 12, 31),
+            records = listOf(lateRec, earlyRec, halfDayLeave, fullDayLegacyLeave),
+            shift = shift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+
+        assertEquals(1, stats.lateCount)
+        assertEquals(1, stats.earlyLeaveCount)
+        assertEquals(20, stats.totalLateMinutes)
+        assertEquals(15, stats.totalEarlyLeaveMinutes)
+        assertEquals(12.0, stats.leaveHours, 0.01)
+    }
 }

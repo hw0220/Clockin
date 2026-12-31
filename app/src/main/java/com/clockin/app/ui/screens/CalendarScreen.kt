@@ -78,6 +78,58 @@ private enum class CalendarFilterStatus(val label: String) {
     }
 }
 
+private fun chinaStatutoryHoliday(date: LocalDate): String? {
+    // Fixed solar statutory holidays
+    when (date.monthValue to date.dayOfMonth) {
+        1 to 1 -> return "元旦"
+        5 to 1 -> return "劳动"
+        10 to 1, 10 to 2, 10 to 3 -> return "国庆"
+    }
+    // Lunar & solar-term statutory holidays (2025-2028)
+    return when (date.toString()) {
+        // 2025
+        "2025-01-28" -> "除夕"
+        "2025-01-29", "2025-01-30", "2025-01-31" -> "春节"
+        "2025-04-04" -> "清明"
+        "2025-05-31" -> "端午"
+        "2025-10-06" -> "中秋"
+        // 2026
+        "2026-02-16" -> "除夕"
+        "2026-02-17", "2026-02-18", "2026-02-19" -> "春节"
+        "2026-04-05" -> "清明"
+        "2026-06-19" -> "端午"
+        "2026-09-25" -> "中秋"
+        // 2027
+        "2027-02-05" -> "除夕"
+        "2027-02-06", "2027-02-07", "2027-02-08" -> "春节"
+        "2027-04-05" -> "清明"
+        "2027-06-09" -> "端午"
+        "2027-09-15" -> "中秋"
+        // 2028
+        "2028-01-25" -> "除夕"
+        "2028-01-26", "2028-01-27", "2028-01-28" -> "春节"
+        "2028-04-04" -> "清明"
+        "2028-05-28" -> "端午"
+        "2028-10-03" -> "中秋"
+        else -> null
+    }
+}
+
+private fun dayCategoryBlocks(eval: EvaluatedAttendance?): List<CalendarFilterStatus> {
+    if (eval == null) return emptyList()
+    val result = mutableListOf<CalendarFilterStatus>()
+    if (eval.status == DayStatus.NORMAL) result.add(CalendarFilterStatus.NORMAL)
+    if (eval.overtimeHours > 0.0 || eval.status == DayStatus.OVERTIME) result.add(CalendarFilterStatus.OVERTIME)
+    if (eval.lateMinutes > 0 || eval.earlyLeaveMinutes > 0 ||
+        eval.status == DayStatus.LATE || eval.status == DayStatus.EARLY_LEAVE
+    ) {
+        result.add(CalendarFilterStatus.LATE)
+    }
+    if (eval.status == DayStatus.MISSING) result.add(CalendarFilterStatus.MISSING)
+    if (eval.leaveHours > 0.0 || eval.status == DayStatus.LEAVE) result.add(CalendarFilterStatus.LEAVE)
+    return result.take(4)
+}
+
 @Composable
 fun CalendarScreen(
     selectedMonth: YearMonth,
@@ -105,22 +157,12 @@ fun CalendarScreen(
         CalendarFilterStatus.LEAVE -> ext.cyan
     }
 
-    fun filterForDayStatus(status: DayStatus?): CalendarFilterStatus? =
-        CalendarFilterStatus.entries.firstOrNull { it.matches(status) }
-
     val hasStatusFilter = selectedStatuses.isNotEmpty()
-    val matchedEntries = remember(selectedMonth, monthRecordsMap, selectedStatuses) {
-        if (selectedStatuses.isEmpty()) {
-            emptyList()
-        } else {
-            (1..daysInMonth).mapNotNull { day ->
-                val date = selectedMonth.atDay(day)
-                val eval = monthRecordsMap[date]
-                val matchedFilter = filterForDayStatus(eval?.status)
-                if (matchedFilter != null && matchedFilter in selectedStatuses) {
-                    Triple(date, eval!!, matchedFilter)
-                } else null
-            }
+    val matchedCount = remember(selectedMonth, monthRecordsMap, selectedStatuses) {
+        if (selectedStatuses.isEmpty()) 0
+        else (1..daysInMonth).count { day ->
+            val cats = dayCategoryBlocks(monthRecordsMap[selectedMonth.atDay(day)])
+            cats.any { it in selectedStatuses }
         }
     }
 
@@ -246,43 +288,43 @@ fun CalendarScreen(
                             val cellIdx = r * 7 + c
                             val dayNum = cellIdx - leadingBlanks + 1
                             if (dayNum < 1 || dayNum > daysInMonth) {
-                                Spacer(modifier = Modifier.weight(1f).height(48.dp))
+                                Spacer(modifier = Modifier.weight(1f).height(54.dp))
                             } else {
                                 val date = selectedMonth.atDay(dayNum)
                                 val eval = monthRecordsMap[date]
-                                val matchedFilter = filterForDayStatus(eval?.status)
-                                val isMultiHit = hasStatusFilter && matchedFilter != null && matchedFilter in selectedStatuses
+                                val categories = dayCategoryBlocks(eval)
+                                val matchedCategory = if (hasStatusFilter) {
+                                    categories.firstOrNull { it in selectedStatuses }
+                                } else null
+                                val isMultiHit = matchedCategory != null
                                 val isSel = !hasStatusFilter && date == selectedDate
                                 val isToday = date == today
                                 val isRestDay = settings.shift.isRestDay(date)
+                                val holidayName = chinaStatutoryHoliday(date)
 
-                                val dotColor = matchedFilter?.let { statusColor(it) } ?: Color.Transparent
-
-                                val subLabel = when {
-                                    isToday -> "今天"
-                                    eval?.status == DayStatus.OVERTIME -> "加班"
-                                    eval?.status == DayStatus.LEAVE -> "休假"
-                                    eval?.status == DayStatus.MISSING -> "漏卡"
-                                    eval?.status == DayStatus.LATE -> "迟到"
-                                    eval?.status == DayStatus.EARLY_LEAVE -> "早退"
-                                    isRestDay -> "休"
-                                    else -> ""
-                                }
+                                val highlightColor = matchedCategory?.let { statusColor(it) } ?: MaterialTheme.colorScheme.primary
 
                                 val cellBg = when {
                                     isSel -> MaterialTheme.colorScheme.primary
-                                    isMultiHit -> dotColor.copy(alpha = 0.20f)
+                                    isMultiHit -> highlightColor.copy(alpha = 0.20f)
                                     !hasStatusFilter && isToday -> MaterialTheme.colorScheme.primaryContainer
                                     else -> Color.Transparent
                                 }
-                                val cellBorderMod = if (isMultiHit) {
-                                    Modifier.border(1.5.dp, dotColor, RoundedCornerShape(12.dp))
-                                } else Modifier
+                                val cellBorderMod = when {
+                                    isMultiHit -> Modifier.border(1.5.dp, highlightColor, RoundedCornerShape(12.dp))
+                                    !hasStatusFilter && isToday && !isSel -> Modifier.border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    else -> Modifier
+                                }
 
+                                // Uniform 3-slot layout: identical height & date-number size across all days
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .height(54.dp)
                                         .alpha(if (hasStatusFilter && !isMultiHit) 0.32f else 1f)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(cellBg)
@@ -291,40 +333,62 @@ fun CalendarScreen(
                                             selectedStatuses = emptySet()
                                             onSelectDate(date)
                                         }
-                                        .padding(vertical = 4.dp),
+                                        .padding(vertical = 5.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                    verticalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(
-                                        text = dayNum.toString(),
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = when {
-                                            isSel -> Color.White
-                                            isMultiHit -> dotColor
-                                            isRestDay -> ext.textMuted
-                                            else -> MaterialTheme.colorScheme.onSurface
-                                        }
-                                    )
-                                    if (subLabel.isNotEmpty()) {
+                                    // Slot 1: Uniform date number
+                                    Box(
+                                        modifier = Modifier.height(18.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
-                                            text = subLabel,
-                                            fontSize = 9.sp,
-                                            lineHeight = 10.sp,
+                                            text = dayNum.toString(),
+                                            fontSize = 14.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = FontWeight.Bold,
                                             color = when {
-                                                isSel -> Color.White.copy(alpha = 0.9f)
-                                                isMultiHit -> dotColor
-                                                else -> ext.textMuted
+                                                isSel -> Color.White
+                                                isMultiHit -> highlightColor
+                                                isRestDay -> ext.textMuted
+                                                else -> MaterialTheme.colorScheme.onSurface
                                             }
                                         )
                                     }
-                                    Spacer(Modifier.height(2.dp))
+
+                                    // Slot 2: National statutory holiday ONLY
                                     Box(
-                                        modifier = Modifier
-                                            .size(5.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isSel && dotColor != Color.Transparent) Color.White else dotColor)
-                                    )
+                                        modifier = Modifier.height(13.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (holidayName != null) {
+                                            Text(
+                                                text = holidayName,
+                                                fontSize = 9.sp,
+                                                lineHeight = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isSel) Color.White.copy(alpha = 0.95f) else ext.red,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+
+                                    // Slot 3: Up to 4 simultaneous 6x4dp rounded color blocks
+                                    Row(
+                                        modifier = Modifier.height(6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        categories.forEach { cat ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(6.dp)
+                                                    .height(4.dp)
+                                                    .clip(RoundedCornerShape(2.dp))
+                                                    .background(if (isSel) Color.White else statusColor(cat))
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -345,7 +409,7 @@ fun CalendarScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "已选 ${selectedStatuses.size} 种状态 · 共命中 ${matchedEntries.size} 天",
+                        text = "已选 ${selectedStatuses.size} 种状态 · 共命中 ${matchedCount} 天",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
@@ -370,7 +434,7 @@ fun CalendarScreen(
                 CalendarFilterStatus.entries.forEach { filter ->
                     val active = filter in selectedStatuses
                     val color = statusColor(filter)
-                    val count = monthRecordsMap.values.count { filter.matches(it.status) }
+                    val count = monthRecordsMap.values.count { filter in dayCategoryBlocks(it) }
                     Surface(
                         modifier = Modifier
                             .weight(1f)

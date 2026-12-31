@@ -312,9 +312,11 @@ fun StatsScreen(
                 BreakdownSmallCard("周末加班", AttendanceSalaryCalculator.formatDuration(summary.weekendOvertimeHours), ext.violet, Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BreakdownSmallCard("迟到/早退", "${summary.lateCount + summary.earlyLeaveCount}次", ext.amber, Modifier.weight(1f))
+                val totalLateEarlyCount = summary.lateCount + summary.earlyLeaveCount
+                val totalLateEarlyMins = summary.totalLateMinutes + summary.totalEarlyLeaveMinutes
+                BreakdownSmallCard("迟到/早退", "${totalLateEarlyCount}次/${totalLateEarlyMins}分钟", ext.amber, Modifier.weight(1f))
                 BreakdownSmallCard("漏打卡", "${summary.missingCount}次", ext.red, Modifier.weight(1f))
-                BreakdownSmallCard("请假/调休", "${summary.leaveDays}天", ext.cyan, Modifier.weight(1f))
+                BreakdownSmallCard("请假/调休", AttendanceSalaryCalculator.formatDuration(summary.leaveHours), ext.cyan, Modifier.weight(1f))
             }
         }
 

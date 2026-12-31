@@ -96,19 +96,21 @@ object AttendanceSalaryCalculator {
     ): EvaluatedAttendance {
         if (record.recordType == RecordType.PAID_LEAVE || record.recordType == RecordType.UNPAID_LEAVE) {
             val isPaid = record.recordType == RecordType.PAID_LEAVE
-            val deduction = if (isPaid) 0.0 else salary.dailyRate
-            val badge = if (isPaid) "带薪休假" else "事假/病假"
+            val effectiveLeaveHours = if (record.leaveHours > 0.0) record.leaveHours else salary.dailyStandardHours
+            val deduction = if (isPaid) 0.0 else salary.hourlyRate * effectiveLeaveHours
+            val badge = if (isPaid) "带薪休假 ${formatDuration(effectiveLeaveHours)}" else "事假/病假 ${formatDuration(effectiveLeaveHours)}"
             return EvaluatedAttendance(
                 record = record,
                 status = DayStatus.LEAVE,
                 statusBadge = badge,
-                workHours = if (isPaid) salary.dailyStandardHours else 0.0,
+                workHours = if (isPaid) effectiveLeaveHours else 0.0,
                 overtimeHours = 0.0,
                 effectiveOvertimeRate = OvertimeRateType.NONE,
                 estimatedOvertimePay = 0.0,
                 lateMinutes = 0,
                 earlyLeaveMinutes = 0,
-                leaveDeduction = deduction
+                leaveDeduction = deduction,
+                leaveHours = effectiveLeaveHours
             )
         }
 
@@ -309,10 +311,13 @@ object AttendanceSalaryCalculator {
                 (it.record.clockInTime != null || it.record.clockOutTime != null)
         }
         val normalDays = evaluated.count { it.status == DayStatus.NORMAL || it.status == DayStatus.OVERTIME }
-        val lateCount = evaluated.count { it.status == DayStatus.LATE }
-        val earlyCount = evaluated.count { it.status == DayStatus.EARLY_LEAVE }
+        val lateCount = evaluated.count { it.lateMinutes > 0 || it.status == DayStatus.LATE }
+        val earlyCount = evaluated.count { it.earlyLeaveMinutes > 0 || it.status == DayStatus.EARLY_LEAVE }
+        val totalLateMins = evaluated.sumOf { it.lateMinutes }
+        val totalEarlyMins = evaluated.sumOf { it.earlyLeaveMinutes }
         val missingCount = evaluated.count { it.status == DayStatus.MISSING }
         val leaveDays = evaluated.count { it.status == DayStatus.LEAVE }
+        val totalLeaveHours = roundToMinuteHours(evaluated.sumOf { it.leaveHours })
 
         val totalWorkHours = roundToMinuteHours(evaluated.sumOf { it.workHours })
         val countedWorkDays = evaluated.count { it.workHours > 0.0 }
@@ -353,8 +358,11 @@ object AttendanceSalaryCalculator {
             normalDays = normalDays,
             lateCount = lateCount,
             earlyLeaveCount = earlyCount,
+            totalLateMinutes = totalLateMins,
+            totalEarlyLeaveMinutes = totalEarlyMins,
             missingCount = missingCount,
             leaveDays = leaveDays,
+            leaveHours = totalLeaveHours,
             totalWorkHours = totalWorkHours,
             averageWorkHours = avgWorkHours,
             weekdayOvertimeHours = wdOt,

@@ -67,6 +67,14 @@ fun QuickLogBottomSheet(
             } else ""
         )
     }
+    var leaveHoursText by remember(existingRecord) {
+        mutableStateOf(
+            if ((existingRecord?.leaveHours ?: 0.0) > 0.0) {
+                val lh = existingRecord!!.leaveHours
+                if (lh % 1.0 == 0.0) lh.toInt().toString() else lh.toString()
+            } else "8"
+        )
+    }
     var overtimeRateType by remember(existingRecord) {
         mutableStateOf(existingRecord?.overtimeRateType ?: OvertimeRateType.NONE)
     }
@@ -132,6 +140,19 @@ fun QuickLogBottomSheet(
                         )
                     }
                 }
+            }
+
+            // Leave Hours input (shown for PAID_LEAVE and UNPAID_LEAVE)
+            if (recordType == RecordType.PAID_LEAVE || recordType == RecordType.UNPAID_LEAVE) {
+                OutlinedTextField(
+                    value = leaveHoursText,
+                    onValueChange = { leaveHoursText = it },
+                    label = { Text("请假/调休时长（小时，默认 8）") },
+                    placeholder = { Text("如 8 或 4") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             // Punch Times (shown for WORK and OVERTIME_ONLY)
@@ -231,6 +252,9 @@ fun QuickLogBottomSheet(
                             validationError = "下班时间格式错误，请输入 4 位数字（如 2107）"
                             return@Button
                         }
+                        val parsedLeaveHours = if (isLeave) {
+                            leaveHoursText.trim().toDoubleOrNull()?.coerceAtLeast(0.5) ?: 8.0
+                        } else 0.0
                         val otHours = overtimeHoursText.trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                         validationError = null
                         onSave(
@@ -241,6 +265,7 @@ fun QuickLogBottomSheet(
                                 recordType = recordType,
                                 manualOvertimeHours = otHours,
                                 overtimeRateType = overtimeRateType,
+                                leaveHours = parsedLeaveHours,
                                 note = note.trim()
                             )
                         )
