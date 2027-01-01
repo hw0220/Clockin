@@ -316,7 +316,7 @@ fun StatsScreen(
                 val totalLateEarlyMins = summary.totalLateMinutes + summary.totalEarlyLeaveMinutes
                 BreakdownSmallCard("迟到/早退", "${totalLateEarlyCount}次/${totalLateEarlyMins}分钟", ext.amber, Modifier.weight(1f))
                 BreakdownSmallCard("漏打卡", "${summary.missingCount}次", ext.red, Modifier.weight(1f))
-                BreakdownSmallCard("请假/调休", AttendanceSalaryCalculator.formatDuration(summary.leaveHours), ext.cyan, Modifier.weight(1f))
+                BreakdownSmallCard("请假/调休", AttendanceSalaryCalculator.formatDuration(summary.leaveHours), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
             }
         }
 
@@ -391,7 +391,7 @@ fun StatsScreen(
                             val barColor = when (pt.status) {
                                 DayStatus.MISSING -> ext.red
                                 DayStatus.OVERTIME -> ext.violet
-                                DayStatus.LEAVE -> ext.cyan
+                                DayStatus.LEAVE -> MaterialTheme.colorScheme.primary
                                 else -> MaterialTheme.colorScheme.primary
                             }
 

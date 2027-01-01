@@ -33,6 +33,7 @@ class SettingsDataStore(private val context: Context) {
         val LUNCH_BREAK_MIN = intPreferencesKey("lunch_break_min")
         val REST_PERIODS = stringPreferencesKey("rest_periods")
         val FLEX_LATE_MIN = intPreferencesKey("flex_late_min")
+        val FLEX_LATE_MIGRATED_V143 = booleanPreferencesKey("flex_late_migrated_v143")
         val OT_THRESHOLD_MIN = intPreferencesKey("ot_threshold_min")
         val OT_STEP_MINUTES = intPreferencesKey("ot_step_minutes")
         val OT_WINDOW_ENABLED = booleanPreferencesKey("ot_window_enabled")
@@ -85,6 +86,7 @@ class SettingsDataStore(private val context: Context) {
             p[Keys.LUNCH_BREAK_MIN] = shift.totalRestMinutes
             p[Keys.REST_PERIODS] = TimeRange.encodeList(shift.restPeriods)
             p[Keys.FLEX_LATE_MIN] = shift.flexibleLateMinutes
+            p[Keys.FLEX_LATE_MIGRATED_V143] = true
             p[Keys.OT_THRESHOLD_MIN] = shift.overtimeThresholdMinutes
             p[Keys.OT_STEP_MINUTES] = shift.overtimeStepMinutes
             p[Keys.OT_WINDOW_ENABLED] = shift.overtimeWindowEnabled
@@ -176,6 +178,14 @@ class SettingsDataStore(private val context: Context) {
             parsed.ifEmpty { ShiftConfig.DEFAULT_WORKDAYS }
         } ?: ShiftConfig.DEFAULT_WORKDAYS
 
+        val rawFlexLate = p[Keys.FLEX_LATE_MIN]
+        val flexLateMigrated = p[Keys.FLEX_LATE_MIGRATED_V143] ?: false
+        val effectiveFlexLate = when {
+            rawFlexLate == null -> 0
+            !flexLateMigrated && rawFlexLate == 15 -> 0
+            else -> rawFlexLate
+        }
+
         return AppSettings(
             shift = ShiftConfig(
                 shiftName = p[Keys.SHIFT_NAME] ?: "标准班",
@@ -184,7 +194,7 @@ class SettingsDataStore(private val context: Context) {
                 endHour = p[Keys.SHIFT_END_H] ?: 18,
                 endMinute = p[Keys.SHIFT_END_M] ?: 0,
                 restPeriods = restPeriods,
-                flexibleLateMinutes = p[Keys.FLEX_LATE_MIN] ?: 15,
+                flexibleLateMinutes = effectiveFlexLate,
                 overtimeThresholdMinutes = p[Keys.OT_THRESHOLD_MIN] ?: 30,
                 overtimeStepMinutes = p[Keys.OT_STEP_MINUTES]?.takeIf { ShiftConfig.isValidOvertimeStep(it) } ?: 15,
                 overtimeWindowEnabled = p[Keys.OT_WINDOW_ENABLED] ?: false,

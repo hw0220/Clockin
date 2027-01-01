@@ -249,7 +249,7 @@ fun ShiftConfigBottomSheet(
                 OutlinedTextField(
                     value = flexMins,
                     onValueChange = { flexMins = it },
-                    label = { Text("弹性免迟到(分)") },
+                    label = { Text("弹性免迟到(分, 0=不免)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -287,7 +287,7 @@ fun ShiftConfigBottomSheet(
                                 endHour = e.first,
                                 endMinute = e.second,
                                 restPeriods = parsedRestPeriods,
-                                flexibleLateMinutes = (flexMins.toIntOrNull() ?: 15).coerceIn(0, 120),
+                                flexibleLateMinutes = (flexMins.toIntOrNull() ?: 0).coerceIn(0, 120),
                                 overtimeThresholdMinutes = (otThreshold.toIntOrNull() ?: 30).coerceIn(0, 180)
                             )
                         )

@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -18,30 +16,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Widgets
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,13 +78,10 @@ fun OtherScreen(
     onCycleThemeMode: () -> Unit,
     onExportCsv: () -> Unit,
     onExportJsonBackup: () -> Unit,
-    onImportJsonBackup: () -> Unit,
-    onSeedDemoData: () -> Unit,
-    onClearAllData: () -> Unit
+    onImportJsonBackup: () -> Unit
 ) {
     val ext = LocalClockInColors.current
     var showWidgetSheet by remember { mutableStateOf(false) }
-    var showClearConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -340,62 +329,13 @@ fun OtherScreen(
             )
         }
 
-        // Section 4: Demo Data & Maintenance
-        SectionTitle("体验与数据维护")
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedButton(
-                onClick = onSeedDemoData,
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("填充本月演示数据", fontSize = 12.sp)
-            }
-            OutlinedButton(
-                onClick = { showClearConfirm = true },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = ext.red)
-            ) {
-                Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("清空全部记录", fontSize = 12.sp)
-            }
-        }
-
         Text(
-            text = "考勤打卡 单机版 v1.4.2 · Kotlin + Jetpack Compose + Glance",
+            text = "考勤打卡 单机版 v1.4.3 · Kotlin + Jetpack Compose + Glance",
             style = MaterialTheme.typography.labelSmall,
             color = ext.textMuted,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
-        )
-    }
-
-    if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text("确认清空所有本地记录？", fontWeight = FontWeight.Bold) },
-            text = { Text("清空后无法恢复，建议先点击「导出本地 JSON 备份」保存数据。") },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showClearConfirm = false
-                        onClearAllData()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = ext.red)
-                ) {
-                    Text("确认清空")
-                }
-            }
         )
     }
 }

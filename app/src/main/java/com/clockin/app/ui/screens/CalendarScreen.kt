@@ -122,25 +122,29 @@ private fun dayCategoryBlocks(
     standardHours: Double
 ): List<CalendarFilterStatus> {
     if (eval == null) return emptyList()
-    val result = mutableListOf<CalendarFilterStatus>()
-    if (AttendanceSalaryCalculator.isFullStandardShift(eval, standardHours)) {
-        result.add(CalendarFilterStatus.NORMAL)
-    }
+    val others = mutableListOf<CalendarFilterStatus>()
     if (eval.overtimeHours > 0.0 || eval.status == DayStatus.OVERTIME) {
-        result.add(CalendarFilterStatus.OVERTIME)
+        others.add(CalendarFilterStatus.OVERTIME)
     }
     if (eval.lateMinutes > 0 || eval.earlyLeaveMinutes > 0 ||
         eval.status == DayStatus.LATE || eval.status == DayStatus.EARLY_LEAVE
     ) {
-        result.add(CalendarFilterStatus.LATE)
+        others.add(CalendarFilterStatus.LATE)
     }
     if (eval.status == DayStatus.MISSING) {
-        result.add(CalendarFilterStatus.MISSING)
+        others.add(CalendarFilterStatus.MISSING)
     }
     if (eval.leaveHours > 0.0 || eval.status == DayStatus.LEAVE) {
-        result.add(CalendarFilterStatus.LEAVE)
+        others.add(CalendarFilterStatus.LEAVE)
     }
-    return result.take(4)
+    if (others.isNotEmpty()) {
+        return others.take(4)
+    }
+    return if (AttendanceSalaryCalculator.isFullStandardShift(eval, standardHours)) {
+        listOf(CalendarFilterStatus.NORMAL)
+    } else {
+        emptyList()
+    }
 }
 
 private fun dayCategoryBadges(
@@ -175,6 +179,8 @@ fun CalendarScreen(
     onEditDate: (LocalDate) -> Unit
 ) {
     val ext = LocalClockInColors.current
+    val leaveBlue = MaterialTheme.colorScheme.primary
+    val leaveBlueSoft = MaterialTheme.colorScheme.primaryContainer
     val today = LocalDate.now()
     val firstDayOfMonth = selectedMonth.atDay(1)
     val leadingBlanks = firstDayOfMonth.dayOfWeek.value - 1 // Mon=1 -> 0 blanks
@@ -189,7 +195,7 @@ fun CalendarScreen(
         CalendarFilterStatus.OVERTIME -> ext.violet
         CalendarFilterStatus.LATE -> ext.amber
         CalendarFilterStatus.MISSING -> ext.red
-        CalendarFilterStatus.LEAVE -> ext.cyan
+        CalendarFilterStatus.LEAVE -> leaveBlue
     }
 
     fun statusSoftColor(filter: CalendarFilterStatus): Color = when (filter) {
@@ -197,7 +203,7 @@ fun CalendarScreen(
         CalendarFilterStatus.OVERTIME -> ext.violetSoft
         CalendarFilterStatus.LATE -> ext.amberSoft
         CalendarFilterStatus.MISSING -> ext.redSoft
-        CalendarFilterStatus.LEAVE -> ext.cyanSoft
+        CalendarFilterStatus.LEAVE -> leaveBlueSoft
     }
 
     val hasStatusFilter = selectedStatuses.isNotEmpty()
@@ -652,7 +658,7 @@ fun CalendarScreen(
                             text = AttendanceSalaryCalculator.formatDuration(selectedEval!!.leaveHours),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = ext.cyan
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }

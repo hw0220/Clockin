@@ -221,9 +221,7 @@ fun ClockInAppRoot(
                         },
                         onImportJsonBackup = {
                             jsonRestoreLauncher.launch(arrayOf("application/json", "text/plain"))
-                        },
-                        onSeedDemoData = { viewModel.seedDemoData() },
-                        onClearAllData = { viewModel.clearAllData() }
+                        }
                     )
                 }
             }

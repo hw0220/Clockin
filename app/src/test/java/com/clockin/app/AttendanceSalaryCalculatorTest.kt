@@ -651,4 +651,87 @@ class AttendanceSalaryCalculatorTest {
         )
         assertTrue(!AttendanceSalaryCalculator.isFullStandardShift(inProgress, 8.0))
     }
+
+    @Test
+    fun lateAndEarlyLeaveRecognitionUsesSecondPrecisionAndZeroDefaultGrace() {
+        val defaultShift = ShiftConfig()
+        assertEquals(0, defaultShift.flexibleLateMinutes)
+
+        // 09:00:30 with 0 grace => late 1 min (not truncated to 0)
+        val late30s = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 29),
+                clockInTime = LocalTime.of(9, 0, 30),
+                clockOutTime = LocalTime.of(18, 0, 0),
+                recordType = RecordType.WORK
+            ),
+            shift = defaultShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(DayStatus.LATE, late30s.status)
+        assertEquals(1, late30s.lateMinutes)
+
+        // 09:05:00 with 0 grace => late 5 min
+        val late5m = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 28),
+                clockInTime = LocalTime.of(9, 5, 0),
+                clockOutTime = LocalTime.of(20, 0, 0),
+                recordType = RecordType.WORK
+            ),
+            shift = defaultShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(DayStatus.LATE, late5m.status)
+        assertEquals(5, late5m.lateMinutes)
+        assertEquals(2.0, late5m.overtimeHours, 0.01)
+
+        // 09:15:30 with 15m grace => late 16 min (exceeds 15m grace by 30s)
+        val graceShift = defaultShift.copy(flexibleLateMinutes = 15)
+        val late15m30s = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 24),
+                clockInTime = LocalTime.of(9, 15, 30),
+                clockOutTime = LocalTime.of(18, 0, 0),
+                recordType = RecordType.WORK
+            ),
+            shift = graceShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(DayStatus.LATE, late15m30s.status)
+        assertEquals(16, late15m30s.lateMinutes)
+
+        // 09:15:00 with 15m grace => on time (not late)
+        val onBoundary = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 23),
+                clockInTime = LocalTime.of(9, 15, 0),
+                clockOutTime = LocalTime.of(18, 0, 0),
+                recordType = RecordType.WORK
+            ),
+            shift = graceShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(DayStatus.NORMAL, onBoundary.status)
+        assertEquals(0, onBoundary.lateMinutes)
+
+        // 17:59:30 clock-out => early leave 1 min (not truncated to 0)
+        val early30s = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 22),
+                clockInTime = LocalTime.of(9, 0, 0),
+                clockOutTime = LocalTime.of(17, 59, 30),
+                recordType = RecordType.WORK
+            ),
+            shift = defaultShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(DayStatus.EARLY_LEAVE, early30s.status)
+        assertEquals(1, early30s.earlyLeaveMinutes)
+    }
 }

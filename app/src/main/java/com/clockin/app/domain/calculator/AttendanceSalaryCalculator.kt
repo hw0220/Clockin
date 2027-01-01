@@ -213,13 +213,15 @@ object AttendanceSalaryCalculator {
 
         // Regular workday attendance
         val lateMin = if (clockIn != null) {
-            val diff = Duration.between(shift.startTime, clockIn).toMinutes().toInt()
-            if (diff > shift.flexibleLateMinutes) diff else 0
+            val diffSec = Duration.between(shift.startTime, clockIn).seconds
+            if (diffSec > shift.flexibleLateMinutes * 60L) {
+                ((diffSec + 59L) / 60L).toInt()
+            } else 0
         } else 0
 
         val earlyMin = if (clockOut != null) {
-            val diff = Duration.between(clockOut, shift.endTime).toMinutes().toInt()
-            if (diff > 0) diff else 0
+            val diffSec = Duration.between(clockOut, shift.endTime).seconds
+            if (diffSec > 0L) ((diffSec + 59L) / 60L).toInt() else 0
         } else 0
 
         val regularWorkHours = if (clockIn != null && clockOut != null) {

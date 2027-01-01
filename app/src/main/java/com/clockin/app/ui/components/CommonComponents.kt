@@ -106,7 +106,7 @@ fun statusColors(status: DayStatus): Pair<Color, Color> {
         DayStatus.OVERTIME -> ext.violet to ext.violetSoft
         DayStatus.LATE, DayStatus.EARLY_LEAVE -> ext.amber to ext.amberSoft
         DayStatus.MISSING -> ext.red to ext.redSoft
-        DayStatus.LEAVE -> ext.cyan to ext.cyanSoft
+        DayStatus.LEAVE -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.primaryContainer
         DayStatus.REST, DayStatus.FUTURE -> ext.textMuted to ext.subtleSurface
     }
 }

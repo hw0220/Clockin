@@ -52,7 +52,7 @@ data class ShiftConfig(
     val endHour: Int = 18,
     val endMinute: Int = 0,
     val restPeriods: List<TimeRange> = DEFAULT_REST_PERIODS,
-    val flexibleLateMinutes: Int = 15,
+    val flexibleLateMinutes: Int = 0,
     val overtimeThresholdMinutes: Int = 30,
     val overtimeStepMinutes: Int = 15,
     val overtimeWindowEnabled: Boolean = false,
