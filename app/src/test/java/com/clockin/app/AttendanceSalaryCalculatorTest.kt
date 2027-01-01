@@ -571,4 +571,84 @@ class AttendanceSalaryCalculatorTest {
         assertEquals(4.0, stats.leaveHours, 0.01)
         assertEquals(45, stats.totalLateMinutes)
     }
+
+    @Test
+    fun normalClassificationRequiresFullStandardShiftAndIgnore51SupportsManualWeekdayOt() {
+        val windowedShift = shift.copy(
+            restPeriods = listOf(TimeRange(12, 30, 13, 30), TimeRange(18, 0, 18, 30)),
+            overtimeWindowEnabled = true,
+            overtimePeriods = listOf(TimeRange(18, 30, 23, 59)),
+            overtimeThresholdMinutes = 15,
+            overtimeStepMinutes = 15
+        )
+        val ignore51Salary = salary.copy(
+            dailyStandardHours = 8.0,
+            useCustomOvertimeRate = true,
+            customOvertimeWindowHourlyRate = 15.0
+        )
+
+        // 1. 08:56 - 21:07 => regular 8.0h (NORMAL) + OT 2.5h (OVERTIME)
+        val fullPlusOt = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 29),
+                clockInTime = LocalTime.of(8, 56, 0),
+                clockOutTime = LocalTime.of(21, 7, 0),
+                recordType = RecordType.WORK
+            ),
+            shift = windowedShift,
+            salary = ignore51Salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertTrue(AttendanceSalaryCalculator.isFullStandardShift(fullPlusOt, 8.0))
+        assertEquals(8.0, fullPlusOt.regularWorkHours, 0.01)
+        assertEquals(2.5, fullPlusOt.overtimeHours, 0.01)
+
+        // 2. 09:20 - 21:07 => late 20m, regular 7h40m (< 8h => NOT normal), OT 2.5h (LATE + OVERTIME)
+        val latePlusOt = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 28),
+                clockInTime = LocalTime.of(9, 20, 0),
+                clockOutTime = LocalTime.of(21, 7, 0),
+                recordType = RecordType.WORK
+            ),
+            shift = windowedShift,
+            salary = ignore51Salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertTrue(!AttendanceSalaryCalculator.isFullStandardShift(latePlusOt, 8.0))
+        assertEquals(20, latePlusOt.lateMinutes)
+        assertEquals(2.5, latePlusOt.overtimeHours, 0.01)
+
+        // 3. Under 无视51, manual weekday overtime + late coexist instead of being zeroed out
+        val latePlusManualOt = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 24),
+                clockInTime = LocalTime.of(9, 25, 0),
+                clockOutTime = LocalTime.of(18, 0, 0),
+                recordType = RecordType.WORK,
+                manualOvertimeHours = 2.0
+            ),
+            shift = windowedShift,
+            salary = ignore51Salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertTrue(!AttendanceSalaryCalculator.isFullStandardShift(latePlusManualOt, 8.0))
+        assertEquals(25, latePlusManualOt.lateMinutes)
+        assertEquals(2.0, latePlusManualOt.overtimeHours, 0.01)
+        assertEquals(30.0, latePlusManualOt.estimatedOvertimePay, 0.01)
+
+        // 4. Today clocked in only (0h worked) => NOT normal
+        val inProgress = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 31),
+                clockInTime = LocalTime.of(8, 52, 0),
+                clockOutTime = null,
+                recordType = RecordType.WORK
+            ),
+            shift = windowedShift,
+            salary = ignore51Salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertTrue(!AttendanceSalaryCalculator.isFullStandardShift(inProgress, 8.0))
+    }
 }

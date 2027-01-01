@@ -57,6 +57,7 @@ data class EvaluatedAttendance(
     val status: DayStatus,
     val statusBadge: String,
     val workHours: Double,
+    val regularWorkHours: Double = workHours,
     val overtimeHours: Double,
     val effectiveOvertimeRate: OvertimeRateType,
     val estimatedOvertimePay: Double,

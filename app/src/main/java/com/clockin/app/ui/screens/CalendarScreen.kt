@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -115,21 +117,53 @@ private fun chinaStatutoryHoliday(date: LocalDate): String? {
     }
 }
 
-private fun dayCategoryBlocks(eval: EvaluatedAttendance?): List<CalendarFilterStatus> {
+private fun dayCategoryBlocks(
+    eval: EvaluatedAttendance?,
+    standardHours: Double
+): List<CalendarFilterStatus> {
     if (eval == null) return emptyList()
     val result = mutableListOf<CalendarFilterStatus>()
-    if (eval.status == DayStatus.NORMAL) result.add(CalendarFilterStatus.NORMAL)
-    if (eval.overtimeHours > 0.0 || eval.status == DayStatus.OVERTIME) result.add(CalendarFilterStatus.OVERTIME)
+    if (AttendanceSalaryCalculator.isFullStandardShift(eval, standardHours)) {
+        result.add(CalendarFilterStatus.NORMAL)
+    }
+    if (eval.overtimeHours > 0.0 || eval.status == DayStatus.OVERTIME) {
+        result.add(CalendarFilterStatus.OVERTIME)
+    }
     if (eval.lateMinutes > 0 || eval.earlyLeaveMinutes > 0 ||
         eval.status == DayStatus.LATE || eval.status == DayStatus.EARLY_LEAVE
     ) {
         result.add(CalendarFilterStatus.LATE)
     }
-    if (eval.status == DayStatus.MISSING) result.add(CalendarFilterStatus.MISSING)
-    if (eval.leaveHours > 0.0 || eval.status == DayStatus.LEAVE) result.add(CalendarFilterStatus.LEAVE)
+    if (eval.status == DayStatus.MISSING) {
+        result.add(CalendarFilterStatus.MISSING)
+    }
+    if (eval.leaveHours > 0.0 || eval.status == DayStatus.LEAVE) {
+        result.add(CalendarFilterStatus.LEAVE)
+    }
     return result.take(4)
 }
 
+private fun dayCategoryBadges(
+    eval: EvaluatedAttendance,
+    standardHours: Double
+): List<Pair<CalendarFilterStatus, String>> {
+    val cats = dayCategoryBlocks(eval, standardHours)
+    return cats.map { cat ->
+        val label = when (cat) {
+            CalendarFilterStatus.NORMAL -> "正常出勤"
+            CalendarFilterStatus.OVERTIME -> "加班 ${AttendanceSalaryCalculator.formatDuration(eval.overtimeHours)}"
+            CalendarFilterStatus.LATE -> buildList {
+                if (eval.lateMinutes > 0) add("迟到 ${eval.lateMinutes}分")
+                if (eval.earlyLeaveMinutes > 0) add("早退 ${eval.earlyLeaveMinutes}分")
+            }.joinToString(" / ").ifEmpty { "迟到/早退" }
+            CalendarFilterStatus.MISSING -> if (eval.record.clockOutTime == null) "下班漏打卡" else "上班漏打卡"
+            CalendarFilterStatus.LEAVE -> "请假 ${AttendanceSalaryCalculator.formatDuration(eval.leaveHours)}"
+        }
+        cat to label
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(
     selectedMonth: YearMonth,
@@ -145,6 +179,7 @@ fun CalendarScreen(
     val firstDayOfMonth = selectedMonth.atDay(1)
     val leadingBlanks = firstDayOfMonth.dayOfWeek.value - 1 // Mon=1 -> 0 blanks
     val daysInMonth = selectedMonth.lengthOfMonth()
+    val standardHours = settings.salary.dailyStandardHours
 
     var showMonthPicker by remember { mutableStateOf(false) }
     var selectedStatuses by remember { mutableStateOf(setOf<CalendarFilterStatus>()) }
@@ -157,11 +192,19 @@ fun CalendarScreen(
         CalendarFilterStatus.LEAVE -> ext.cyan
     }
 
+    fun statusSoftColor(filter: CalendarFilterStatus): Color = when (filter) {
+        CalendarFilterStatus.NORMAL -> ext.greenSoft
+        CalendarFilterStatus.OVERTIME -> ext.violetSoft
+        CalendarFilterStatus.LATE -> ext.amberSoft
+        CalendarFilterStatus.MISSING -> ext.redSoft
+        CalendarFilterStatus.LEAVE -> ext.cyanSoft
+    }
+
     val hasStatusFilter = selectedStatuses.isNotEmpty()
-    val matchedCount = remember(selectedMonth, monthRecordsMap, selectedStatuses) {
+    val matchedCount = remember(selectedMonth, monthRecordsMap, selectedStatuses, standardHours) {
         if (selectedStatuses.isEmpty()) 0
         else (1..daysInMonth).count { day ->
-            val cats = dayCategoryBlocks(monthRecordsMap[selectedMonth.atDay(day)])
+            val cats = dayCategoryBlocks(monthRecordsMap[selectedMonth.atDay(day)], standardHours)
             cats.any { it in selectedStatuses }
         }
     }
@@ -292,7 +335,7 @@ fun CalendarScreen(
                             } else {
                                 val date = selectedMonth.atDay(dayNum)
                                 val eval = monthRecordsMap[date]
-                                val categories = dayCategoryBlocks(eval)
+                                val categories = dayCategoryBlocks(eval, standardHours)
                                 val matchedCategory = if (hasStatusFilter) {
                                     categories.firstOrNull { it in selectedStatuses }
                                 } else null
@@ -333,7 +376,7 @@ fun CalendarScreen(
                                             selectedStatuses = emptySet()
                                             onSelectDate(date)
                                         }
-                                        .padding(vertical = 5.dp),
+                                        .padding(vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -373,20 +416,33 @@ fun CalendarScreen(
                                         }
                                     }
 
-                                    // Slot 3: Up to 4 simultaneous 6x4dp rounded color blocks
-                                    Row(
-                                        modifier = Modifier.height(6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    // Slot 3: Up to 4 simultaneous 6x4dp rounded color blocks (keep true colors on frosted capsule when selected)
+                                    Box(
+                                        modifier = Modifier.height(8.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        categories.forEach { cat ->
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(6.dp)
-                                                    .height(4.dp)
-                                                    .clip(RoundedCornerShape(2.dp))
-                                                    .background(if (isSel) Color.White else statusColor(cat))
-                                            )
+                                        if (categories.isNotEmpty()) {
+                                            val pillMod = if (isSel) {
+                                                Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .background(Color.White.copy(alpha = 0.92f))
+                                                    .padding(horizontal = 3.dp, vertical = 1.dp)
+                                            } else Modifier
+                                            Row(
+                                                modifier = pillMod,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                categories.forEach { cat ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .width(6.dp)
+                                                            .height(4.dp)
+                                                            .clip(RoundedCornerShape(2.dp))
+                                                            .background(statusColor(cat))
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -434,7 +490,7 @@ fun CalendarScreen(
                 CalendarFilterStatus.entries.forEach { filter ->
                     val active = filter in selectedStatuses
                     val color = statusColor(filter)
-                    val count = monthRecordsMap.values.count { filter in dayCategoryBlocks(it) }
+                    val count = monthRecordsMap.values.count { filter in dayCategoryBlocks(it, standardHours) }
                     Surface(
                         modifier = Modifier
                             .weight(1f)
@@ -477,38 +533,69 @@ fun CalendarScreen(
             }
         }
 
-        // Selected Day Detail Card (always shown, even when status filters are active)
+        // Selected Day Detail Card (always shown, with all active category badges)
         ClockInCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
             val status = selectedEval?.status
                 ?: if (settings.shift.isRestDay(selectedDate)) DayStatus.REST
                 else if (selectedDate.isAfter(today)) DayStatus.FUTURE
                 else DayStatus.REST
             val (fg, bg) = statusColors(status)
-            val badgeText = selectedEval?.statusBadge ?: status.label
+            val fallbackBadge = selectedEval?.statusBadge ?: status.label
+            val activeBadges = selectedEval?.let { dayCategoryBadges(it, standardHours) }.orEmpty()
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column {
-                    Text(
-                        text = "${selectedDate.chineseMonthDay()}（${selectedDate.chineseWeekday()}）",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    val otText = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) {
-                        "预估加班费 +${formatCurrency(selectedEval!!.estimatedOvertimePay, settings.hideSalaryAmount)}（${selectedEval.effectiveOvertimeRate.label}）"
-                    } else {
-                        "班次：${settings.shift.shiftName} ${settings.shift.formattedRange}"
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${selectedDate.chineseMonthDay()}（${selectedDate.chineseWeekday()}）",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        val otText = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) {
+                            "预估加班费 +${formatCurrency(selectedEval!!.estimatedOvertimePay, settings.hideSalaryAmount)}（${selectedEval.effectiveOvertimeRate.label}）"
+                        } else {
+                            "班次：${settings.shift.shiftName} ${settings.shift.formattedRange}"
+                        }
+                        Text(
+                            text = otText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) ext.violet else ext.textMuted
+                        )
                     }
-                    Text(
-                        text = otText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if ((selectedEval?.estimatedOvertimePay ?: 0.0) > 0.0) ext.violet else ext.textMuted
-                    )
+                    if (activeBadges.size <= 1) {
+                        val pill = activeBadges.firstOrNull()
+                        if (pill != null) {
+                            StatusPill(
+                                text = pill.second,
+                                fgColor = statusColor(pill.first),
+                                bgColor = statusSoftColor(pill.first)
+                            )
+                        } else {
+                            StatusPill(text = fallbackBadge, fgColor = fg, bgColor = bg)
+                        }
+                    }
                 }
-                StatusPill(text = badgeText, fgColor = fg, bgColor = bg)
+                if (activeBadges.size > 1) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        activeBadges.forEach { (cat, label) ->
+                            StatusPill(
+                                text = label,
+                                fgColor = statusColor(cat),
+                                bgColor = statusSoftColor(cat)
+                            )
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(12.dp))

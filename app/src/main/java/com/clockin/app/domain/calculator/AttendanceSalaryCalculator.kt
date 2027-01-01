@@ -104,6 +104,7 @@ object AttendanceSalaryCalculator {
                 status = DayStatus.LEAVE,
                 statusBadge = badge,
                 workHours = if (isPaid) effectiveLeaveHours else 0.0,
+                regularWorkHours = 0.0,
                 overtimeHours = 0.0,
                 effectiveOvertimeRate = OvertimeRateType.NONE,
                 estimatedOvertimePay = 0.0,
@@ -155,6 +156,7 @@ object AttendanceSalaryCalculator {
                         status = st,
                         statusBadge = bg,
                         workHours = rawHours,
+                        regularWorkHours = rawHours,
                         overtimeHours = 0.0,
                         effectiveOvertimeRate = OvertimeRateType.NONE,
                         estimatedOvertimePay = 0.0,
@@ -168,9 +170,11 @@ object AttendanceSalaryCalculator {
                 val inWindowMins = if (useOvertimeWindow && clockIn != null && clockOut != null) {
                     calculateWorkdayOvertimeMinutes(clockIn, clockOut, shift)
                 } else 0
-                val inWindowHours = if (inWindowMins >= shift.overtimeThresholdMinutes) {
-                    floorStepMinutes(inWindowMins, shift.overtimeStepMinutes) / 60.0
-                } else 0.0
+                val inWindowHours = when {
+                    record.manualOvertimeHours > 0.0 -> record.manualOvertimeHours
+                    inWindowMins >= shift.overtimeThresholdMinutes -> floorStepMinutes(inWindowMins, shift.overtimeStepMinutes) / 60.0
+                    else -> 0.0
+                }
                 val effectiveRate = if (inWindowHours > 0.0) OvertimeRateType.WEEKDAY else OvertimeRateType.NONE
                 val pay = inWindowHours * salary.effectiveOvertimeHourlyRate(effectiveRate, inOvertimeWindow = inWindowHours > 0.0)
                 return EvaluatedAttendance(
@@ -178,6 +182,7 @@ object AttendanceSalaryCalculator {
                     status = if (inWindowHours > 0.0) DayStatus.OVERTIME else DayStatus.NORMAL,
                     statusBadge = if (inWindowHours > 0.0) "加班 ${formatDuration(inWindowHours)}" else "出勤 ${formatDuration(rawHours)}",
                     workHours = rawHours,
+                    regularWorkHours = 0.0,
                     overtimeHours = inWindowHours,
                     effectiveOvertimeRate = effectiveRate,
                     estimatedOvertimePay = pay,
@@ -195,6 +200,7 @@ object AttendanceSalaryCalculator {
                 status = DayStatus.OVERTIME,
                 statusBadge = "${rateType.label} ${formatDuration(rawHours)}",
                 workHours = rawHours,
+                regularWorkHours = 0.0,
                 overtimeHours = rawHours,
                 effectiveOvertimeRate = rateType,
                 estimatedOvertimePay = pay,
@@ -243,9 +249,12 @@ object AttendanceSalaryCalculator {
             else -> OvertimeRateType.WEEKDAY
         }
         val inOvertimeWindow = useOvertimeWindow && rawOtRateType == OvertimeRateType.WEEKDAY && record.manualOvertimeHours <= 0.0
+        val allowWeekdayOtUnderIgnore51 = rawOtRateType == OvertimeRateType.WEEKDAY &&
+            rawOtHours > 0.0 &&
+            (useOvertimeWindow || record.manualOvertimeHours > 0.0)
 
         val (otHours, otRateType, otPay) = if (salary.useCustomOvertimeRate) {
-            if (inOvertimeWindow && rawOtHours > 0.0) {
+            if (allowWeekdayOtUnderIgnore51) {
                 val rate = salary.effectiveOvertimeHourlyRate(OvertimeRateType.WEEKDAY, inOvertimeWindow = true)
                 Triple(rawOtHours, OvertimeRateType.WEEKDAY, rawOtHours * rate)
             } else {
@@ -280,6 +289,7 @@ object AttendanceSalaryCalculator {
             status = status,
             statusBadge = badge,
             workHours = workHours,
+            regularWorkHours = regularWorkHours,
             overtimeHours = otHours,
             effectiveOvertimeRate = otRateType,
             estimatedOvertimePay = otPay,
@@ -288,6 +298,11 @@ object AttendanceSalaryCalculator {
             leaveDeduction = penalty,
             leaveHours = partialLeaveHours
         )
+    }
+
+    fun isFullStandardShift(eval: EvaluatedAttendance, standardHours: Double = 8.0): Boolean {
+        val target = if (standardHours > 0.0) standardHours else 8.0
+        return eval.regularWorkHours >= target - 1e-4
     }
 
     fun calculatePeriodStats(
@@ -316,7 +331,7 @@ object AttendanceSalaryCalculator {
             it.record.recordType == RecordType.WORK &&
                 (it.record.clockInTime != null || it.record.clockOutTime != null)
         }
-        val normalDays = evaluated.count { it.status == DayStatus.NORMAL || it.status == DayStatus.OVERTIME }
+        val normalDays = evaluated.count { isFullStandardShift(it, salary.dailyStandardHours) }
         val lateCount = evaluated.count { it.lateMinutes > 0 || it.status == DayStatus.LATE }
         val earlyCount = evaluated.count { it.earlyLeaveMinutes > 0 || it.status == DayStatus.EARLY_LEAVE }
         val totalLateMins = evaluated.sumOf { it.lateMinutes }
