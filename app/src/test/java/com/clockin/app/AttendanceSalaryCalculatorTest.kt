@@ -516,4 +516,59 @@ class AttendanceSalaryCalculatorTest {
         assertEquals(15, stats.totalEarlyLeaveMinutes)
         assertEquals(12.0, stats.leaveHours, 0.01)
     }
+
+    @Test
+    fun workdaySupportsCoexistingLateOvertimePartialLeaveAndMissingPunch() {
+        // Late + Overtime + Partial Leave on a single workday
+        val comboRec = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 29),
+            clockInTime = LocalTime.of(9, 25, 0),   // late 25m
+            clockOutTime = LocalTime.of(20, 0, 0),  // 2h OT
+            recordType = RecordType.WORK,
+            leaveHours = 2.0
+        )
+        val comboEval = AttendanceSalaryCalculator.evaluateRecord(
+            record = comboRec,
+            shift = shift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(DayStatus.LATE, comboEval.status)
+        assertEquals(25, comboEval.lateMinutes)
+        assertEquals(2.0, comboEval.overtimeHours, 0.01)
+        assertEquals(2.0, comboEval.leaveHours, 0.01)
+
+        // Missing clock-out + Late + Manual OT + Partial Leave => all 4 non-normal categories present
+        val fourCatRec = AttendanceRecord(
+            date = LocalDate.of(2026, 12, 28),
+            clockInTime = LocalTime.of(9, 20, 0),   // late 20m
+            clockOutTime = null,                    // missing punch
+            recordType = RecordType.WORK,
+            manualOvertimeHours = 1.5,
+            leaveHours = 2.0
+        )
+        val fourEval = AttendanceSalaryCalculator.evaluateRecord(
+            record = fourCatRec,
+            shift = shift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(DayStatus.MISSING, fourEval.status)
+        assertEquals(20, fourEval.lateMinutes)
+        assertEquals(1.5, fourEval.overtimeHours, 0.01)
+        assertEquals(2.0, fourEval.leaveHours, 0.01)
+
+        // Stats aggregates partial leave hours without double-counting leaveDays
+        val stats = AttendanceSalaryCalculator.calculatePeriodStats(
+            periodLabel = "Dec2026",
+            startDate = LocalDate.of(2026, 12, 1),
+            endDate = LocalDate.of(2026, 12, 31),
+            records = listOf(comboRec, fourCatRec),
+            shift = shift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(4.0, stats.leaveHours, 0.01)
+        assertEquals(45, stats.totalLateMinutes)
+    }
 }

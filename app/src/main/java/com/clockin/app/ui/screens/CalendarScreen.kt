@@ -555,6 +555,20 @@ fun CalendarScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
+                if ((selectedEval?.leaveHours ?: 0.0) > 0.0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("当日请假/调休", style = MaterialTheme.typography.bodySmall, color = ext.textMuted)
+                        Text(
+                            text = AttendanceSalaryCalculator.formatDuration(selectedEval!!.leaveHours),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = ext.cyan
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(12.dp))

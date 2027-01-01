@@ -59,6 +59,7 @@ object LocalBackupExporter {
             obj.put("recordType", rec.recordType.name)
             obj.put("manualOvertimeHours", rec.manualOvertimeHours)
             obj.put("overtimeRateType", rec.overtimeRateType.name)
+            obj.put("leaveHours", rec.leaveHours)
             obj.put("note", rec.note)
             obj.put("updatedAtMillis", rec.updatedAtMillis)
             arr.put(obj)
@@ -86,6 +87,7 @@ object LocalBackupExporter {
                     manualOvertimeHours = obj.optDouble("manualOvertimeHours", 0.0),
                     overtimeRateType = runCatching { OvertimeRateType.valueOf(obj.optString("overtimeRateType")) }
                         .getOrDefault(OvertimeRateType.NONE),
+                    leaveHours = obj.optDouble("leaveHours", 0.0),
                     note = obj.optString("note", ""),
                     updatedAtMillis = obj.optLong("updatedAtMillis", System.currentTimeMillis())
                 )

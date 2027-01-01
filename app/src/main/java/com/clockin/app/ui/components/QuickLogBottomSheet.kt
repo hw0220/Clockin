@@ -68,11 +68,17 @@ fun QuickLogBottomSheet(
         )
     }
     var leaveHoursText by remember(existingRecord) {
+        val isExistingLeave = existingRecord?.recordType == RecordType.PAID_LEAVE ||
+            existingRecord?.recordType == RecordType.UNPAID_LEAVE
         mutableStateOf(
-            if ((existingRecord?.leaveHours ?: 0.0) > 0.0) {
-                val lh = existingRecord!!.leaveHours
-                if (lh % 1.0 == 0.0) lh.toInt().toString() else lh.toString()
-            } else "8"
+            when {
+                (existingRecord?.leaveHours ?: 0.0) > 0.0 -> {
+                    val lh = existingRecord!!.leaveHours
+                    if (lh % 1.0 == 0.0) lh.toInt().toString() else lh.toString()
+                }
+                isExistingLeave -> "8"
+                else -> ""
+            }
         )
     }
     var overtimeRateType by remember(existingRecord) {
@@ -131,9 +137,16 @@ fun QuickLogBottomSheet(
                         FilterChip(
                             selected = recordType == type,
                             onClick = {
+                                val wasLeave = recordType == RecordType.PAID_LEAVE || recordType == RecordType.UNPAID_LEAVE
+                                val nextIsLeave = type == RecordType.PAID_LEAVE || type == RecordType.UNPAID_LEAVE
                                 recordType = type
                                 if (type == RecordType.OVERTIME_ONLY && overtimeRateType == OvertimeRateType.NONE) {
                                     overtimeRateType = OvertimeRateType.WEEKEND
+                                }
+                                if (nextIsLeave && leaveHoursText.isBlank()) {
+                                    leaveHoursText = "8"
+                                } else if (wasLeave && !nextIsLeave && (existingRecord?.leaveHours ?: 0.0) <= 0.0) {
+                                    leaveHoursText = ""
                                 }
                             },
                             label = { Text(type.label) }
@@ -208,6 +221,16 @@ fun QuickLogBottomSheet(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    OutlinedTextField(
+                        value = leaveHoursText,
+                        onValueChange = { leaveHoursText = it },
+                        label = { Text("当日请假/调休小时数（可选，如半天请假填 4）") },
+                        placeholder = { Text("留空表示无请假") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
@@ -254,7 +277,9 @@ fun QuickLogBottomSheet(
                         }
                         val parsedLeaveHours = if (isLeave) {
                             leaveHoursText.trim().toDoubleOrNull()?.coerceAtLeast(0.5) ?: 8.0
-                        } else 0.0
+                        } else {
+                            leaveHoursText.trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                        }
                         val otHours = overtimeHoursText.trim().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
                         validationError = null
                         onSave(

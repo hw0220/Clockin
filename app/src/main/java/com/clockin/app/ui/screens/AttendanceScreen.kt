@@ -95,9 +95,10 @@ fun AttendanceScreen(
             AttendanceFilter.ALL -> monthRecords
             AttendanceFilter.OVERTIME -> monthRecords.filter { it.overtimeHours > 0.0 || it.status == DayStatus.OVERTIME }
             AttendanceFilter.ABNORMAL -> monthRecords.filter {
-                it.status == DayStatus.LATE || it.status == DayStatus.EARLY_LEAVE || it.status == DayStatus.MISSING
+                it.status == DayStatus.LATE || it.status == DayStatus.EARLY_LEAVE ||
+                    it.status == DayStatus.MISSING || it.lateMinutes > 0 || it.earlyLeaveMinutes > 0
             }
-            AttendanceFilter.LEAVE -> monthRecords.filter { it.status == DayStatus.LEAVE }
+            AttendanceFilter.LEAVE -> monthRecords.filter { it.status == DayStatus.LEAVE || it.leaveHours > 0.0 }
         }
     }
 

@@ -160,7 +160,8 @@ object AttendanceSalaryCalculator {
                         estimatedOvertimePay = 0.0,
                         lateMinutes = 0,
                         earlyLeaveMinutes = 0,
-                        leaveDeduction = 0.0
+                        leaveDeduction = 0.0,
+                        leaveHours = record.leaveHours.coerceAtLeast(0.0)
                     )
                 }
                 val useOvertimeWindow = shift.overtimeWindowEnabled && shift.overtimePeriods.isNotEmpty()
@@ -182,7 +183,8 @@ object AttendanceSalaryCalculator {
                     estimatedOvertimePay = pay,
                     lateMinutes = 0,
                     earlyLeaveMinutes = 0,
-                    leaveDeduction = 0.0
+                    leaveDeduction = 0.0,
+                    leaveHours = record.leaveHours.coerceAtLeast(0.0)
                 )
             }
 
@@ -198,7 +200,8 @@ object AttendanceSalaryCalculator {
                 estimatedOvertimePay = pay,
                 lateMinutes = 0,
                 earlyLeaveMinutes = 0,
-                leaveDeduction = 0.0
+                leaveDeduction = 0.0,
+                leaveHours = record.leaveHours.coerceAtLeast(0.0)
             )
         }
 
@@ -254,6 +257,7 @@ object AttendanceSalaryCalculator {
         }
 
         val workHours = roundToMinuteHours(regularWorkHours + otHours)
+        val partialLeaveHours = record.leaveHours.coerceAtLeast(0.0)
 
         val isMissingPunch = (clockIn != null && clockOut == null && record.date.isBefore(today)) ||
             (clockIn == null && clockOut != null)
@@ -265,6 +269,7 @@ object AttendanceSalaryCalculator {
             otHours > 0.0 -> DayStatus.OVERTIME to "加班 ${formatDuration(otHours)}"
             clockIn != null && clockOut == null -> DayStatus.NORMAL to "出勤中"
             clockIn != null -> DayStatus.NORMAL to "正常出勤"
+            partialLeaveHours > 0.0 -> DayStatus.LEAVE to "请假 ${formatDuration(partialLeaveHours)}"
             else -> DayStatus.REST to "无记录"
         }
 
@@ -280,7 +285,8 @@ object AttendanceSalaryCalculator {
             estimatedOvertimePay = otPay,
             lateMinutes = lateMin,
             earlyLeaveMinutes = earlyMin,
-            leaveDeduction = penalty
+            leaveDeduction = penalty,
+            leaveHours = partialLeaveHours
         )
     }
 
