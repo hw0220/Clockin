@@ -734,4 +734,78 @@ class AttendanceSalaryCalculatorTest {
         assertEquals(DayStatus.EARLY_LEAVE, early30s.status)
         assertEquals(1, early30s.earlyLeaveMinutes)
     }
+
+    @Test
+    fun strictNormalClassificationExcludesAnyNonNormalBehavior() {
+        val defaultShift = ShiftConfig() // 09:00-18:00, 12:00-13:00 rest, flex=0
+
+        // 1. Pure 8h normal workday -> true
+        val pureNormal = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 21),
+                clockInTime = LocalTime.of(8, 55, 0),
+                clockOutTime = LocalTime.of(18, 5, 0),
+                recordType = RecordType.WORK
+            ),
+            shift = defaultShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertTrue(AttendanceSalaryCalculator.isPureNormalAttendance(pureNormal, 8.0))
+
+        // 2. Full 8h + overtime -> NOT normal
+        val withOt = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 22),
+                clockInTime = LocalTime.of(8, 55, 0),
+                clockOutTime = LocalTime.of(20, 0, 0),
+                recordType = RecordType.WORK
+            ),
+            shift = defaultShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertTrue(!AttendanceSalaryCalculator.isPureNormalAttendance(withOt, 8.0))
+
+        // 3. Full 8h + partial leave -> NOT normal
+        val withPartialLeave = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 23),
+                clockInTime = LocalTime.of(8, 55, 0),
+                clockOutTime = LocalTime.of(18, 0, 0),
+                recordType = RecordType.WORK,
+                leaveHours = 2.0
+            ),
+            shift = defaultShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertTrue(!AttendanceSalaryCalculator.isPureNormalAttendance(withPartialLeave, 8.0))
+
+        // 4. Late -> NOT normal
+        val withLate = AttendanceSalaryCalculator.evaluateRecord(
+            record = AttendanceRecord(
+                date = LocalDate.of(2026, 12, 24),
+                clockInTime = LocalTime.of(9, 5, 0),
+                clockOutTime = LocalTime.of(18, 0, 0),
+                recordType = RecordType.WORK
+            ),
+            shift = defaultShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertTrue(!AttendanceSalaryCalculator.isPureNormalAttendance(withLate, 8.0))
+
+        // 5. Stats normalDays only counts pureNormal (= 1)
+        val stats = AttendanceSalaryCalculator.calculatePeriodStats(
+            periodLabel = "Dec2026",
+            startDate = LocalDate.of(2026, 12, 1),
+            endDate = LocalDate.of(2026, 12, 31),
+            records = listOf(pureNormal.record, withOt.record, withPartialLeave.record, withLate.record),
+            shift = defaultShift,
+            salary = salary,
+            today = LocalDate.of(2026, 12, 31)
+        )
+        assertEquals(1, stats.normalDays)
+    }
 }

@@ -134,12 +134,13 @@ fun AttendanceScreen(
                             color = MaterialTheme.colorScheme.primaryContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                             modifier = Modifier
+                                .width(56.dp)
                                 .height(34.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable { onMonthChange(currentMonth) }
                         ) {
                             Box(
-                                modifier = Modifier.padding(horizontal = 12.dp),
+                                modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(

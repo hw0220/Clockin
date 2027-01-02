@@ -21,6 +21,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
@@ -55,71 +56,99 @@ class ClockInWidget2x1 : GlanceAppWidget() {
 
         provideContent {
             GlanceTheme {
-                Row(
-                    modifier = GlanceModifier
-                        .fillMaxSize()
-                        .cornerRadius(16.dp)
-                        .background(GlanceTheme.colors.surface)
-                        .clickable(actionStartActivity<MainActivity>())
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.Vertical.CenterVertically
+                Column(
+                    modifier = GlanceModifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                 ) {
-                    Column(
-                        modifier = GlanceModifier.defaultWeight(),
+                    Row(
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .defaultWeight()
+                            .cornerRadius(16.dp)
+                            .background(GlanceTheme.colors.surface)
+                            .clickable(actionStartActivity<MainActivity>())
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.Vertical.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
-                            Box(
-                                modifier = GlanceModifier
-                                    .size(6.dp)
-                                    .cornerRadius(3.dp)
-                                    .background(ColorProvider(inDotColor))
-                            ) {}
-                            Spacer(GlanceModifier.width(5.dp))
-                            Text(
-                                text = "上",
-                                style = TextStyle(
-                                    color = GlanceTheme.colors.onSurfaceVariant,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                maxLines = 1
-                            )
-                            Spacer(GlanceModifier.width(4.dp))
-                            Text(
-                                text = inTimeText,
-                                style = TextStyle(
-                                    color = if (hasIn) GlanceTheme.colors.onSurface else GlanceTheme.colors.onSurfaceVariant,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                maxLines = 1
-                            )
+                        Column(
+                            modifier = GlanceModifier.defaultWeight(),
+                            verticalAlignment = Alignment.Vertical.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                                Box(
+                                    modifier = GlanceModifier
+                                        .size(6.dp)
+                                        .cornerRadius(3.dp)
+                                        .background(ColorProvider(inDotColor))
+                                ) {}
+                                Spacer(GlanceModifier.width(5.dp))
+                                Text(
+                                    text = "上",
+                                    style = TextStyle(
+                                        color = GlanceTheme.colors.onSurfaceVariant,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    maxLines = 1
+                                )
+                                Spacer(GlanceModifier.width(4.dp))
+                                Text(
+                                    text = inTimeText,
+                                    style = TextStyle(
+                                        color = if (hasIn) GlanceTheme.colors.onSurface else GlanceTheme.colors.onSurfaceVariant,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
+                            Spacer(GlanceModifier.height(3.dp))
+                            Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+                                Box(
+                                    modifier = GlanceModifier
+                                        .size(6.dp)
+                                        .cornerRadius(3.dp)
+                                        .background(ColorProvider(outDotColor))
+                                ) {}
+                                Spacer(GlanceModifier.width(5.dp))
+                                Text(
+                                    text = "下",
+                                    style = TextStyle(
+                                        color = GlanceTheme.colors.onSurfaceVariant,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    maxLines = 1
+                                )
+                                Spacer(GlanceModifier.width(4.dp))
+                                Text(
+                                    text = outTimeText,
+                                    style = TextStyle(
+                                        color = if (hasOut) GlanceTheme.colors.onSurface else GlanceTheme.colors.onSurfaceVariant,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    maxLines = 1
+                                )
+                            }
                         }
-                        Spacer(GlanceModifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
-                            Box(
-                                modifier = GlanceModifier
-                                    .size(6.dp)
-                                    .cornerRadius(3.dp)
-                                    .background(ColorProvider(outDotColor))
-                            ) {}
-                            Spacer(GlanceModifier.width(5.dp))
+
+                        Spacer(GlanceModifier.width(8.dp))
+
+                        Box(
+                            modifier = GlanceModifier
+                                .height(36.dp)
+                                .cornerRadius(11.dp)
+                                .background(ColorProvider(accentColor))
+                                .clickable(actionRunCallback<QuickPunchAction>())
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = "下",
+                                text = buttonLabel,
                                 style = TextStyle(
-                                    color = GlanceTheme.colors.onSurfaceVariant,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                maxLines = 1
-                            )
-                            Spacer(GlanceModifier.width(4.dp))
-                            Text(
-                                text = outTimeText,
-                                style = TextStyle(
-                                    color = if (hasOut) GlanceTheme.colors.onSurface else GlanceTheme.colors.onSurfaceVariant,
-                                    fontSize = 14.sp,
+                                    color = ColorProvider(Color.White),
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 maxLines = 1
@@ -127,27 +156,17 @@ class ClockInWidget2x1 : GlanceAppWidget() {
                         }
                     }
 
-                    Spacer(GlanceModifier.width(8.dp))
+                    Spacer(GlanceModifier.height(4.dp))
 
-                    Box(
-                        modifier = GlanceModifier
-                            .height(38.dp)
-                            .cornerRadius(11.dp)
-                            .background(ColorProvider(accentColor))
-                            .clickable(actionRunCallback<QuickPunchAction>())
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = buttonLabel,
-                            style = TextStyle(
-                                color = ColorProvider(Color.White),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            maxLines = 1
-                        )
-                    }
+                    Text(
+                        text = "考勤打卡",
+                        style = TextStyle(
+                            color = ColorProvider(Color.White),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal
+                        ),
+                        maxLines = 1
+                    )
                 }
             }
         }

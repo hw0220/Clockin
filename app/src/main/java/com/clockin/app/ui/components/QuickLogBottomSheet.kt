@@ -1,6 +1,9 @@
 package com.clockin.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -8,20 +11,23 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -32,9 +38,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.clockin.app.domain.model.AttendanceRecord
 import com.clockin.app.domain.model.OvertimeRateType
 import com.clockin.app.domain.model.RecordType
@@ -177,14 +186,12 @@ fun QuickLogBottomSheet(
 
             // Leave Hours input (shown for PAID_LEAVE and UNPAID_LEAVE)
             if (recordType == RecordType.PAID_LEAVE || recordType == RecordType.UNPAID_LEAVE) {
-                OutlinedTextField(
+                AlwaysFloatingOutlinedField(
                     value = leaveHoursText,
                     onValueChange = { leaveHoursText = it },
-                    label = { Text("请假/调休时长（小时，默认 8）") },
-                    placeholder = { Text("如 8 或 4") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    colors = unifiedFieldColors,
+                    label = "请假/调休时长（小时，默认 8）",
+                    placeholder = "如 8 或 4",
+                    keyboardType = KeyboardType.Decimal,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -216,7 +223,7 @@ fun QuickLogBottomSheet(
                 }
 
                 // Overtime Settings
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("加班倍率与手动时长（留空则按打卡时间自动算）", style = MaterialTheme.typography.labelMedium)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -236,36 +243,32 @@ fun QuickLogBottomSheet(
                         }
                     }
 
-                    OutlinedTextField(
+                    AlwaysFloatingOutlinedField(
                         value = overtimeHoursText,
                         onValueChange = { overtimeHoursText = it },
-                        label = { Text("手动加班小时数（可选，如 2.5）") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        colors = unifiedFieldColors,
+                        label = "手动加班小时数（可选，如 2.5）",
+                        placeholder = "留空按打卡自动算",
+                        keyboardType = KeyboardType.Decimal,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    OutlinedTextField(
+                    AlwaysFloatingOutlinedField(
                         value = leaveHoursText,
                         onValueChange = { leaveHoursText = it },
-                        label = { Text("当日请假/调休小时数（可选，如半天请假填 4）") },
-                        placeholder = { Text("留空表示无请假") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        colors = unifiedFieldColors,
+                        label = "当日请假/调休小时数（可选，如半天填 4）",
+                        placeholder = "留空表示无请假",
+                        keyboardType = KeyboardType.Decimal,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
 
-            OutlinedTextField(
+            AlwaysFloatingOutlinedField(
                 value = note,
                 onValueChange = { note = it },
-                label = { Text("备注说明（可选）") },
-                placeholder = { Text("例如：版本上线加班 / 带薪年假 / 漏打卡补录") },
-                singleLine = true,
-                colors = unifiedFieldColors,
+                label = "备注说明（可选）",
+                placeholder = "例如：版本上线加班 / 漏打卡补录",
+                keyboardType = KeyboardType.Text,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -329,5 +332,72 @@ fun QuickLogBottomSheet(
             }
             Spacer(Modifier.height(6.dp))
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AlwaysFloatingOutlinedField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    keyboardType: KeyboardType,
+    modifier: Modifier = Modifier
+) {
+    val borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+    val sheetBg = BottomSheetDefaults.ContainerColor
+    val textColor = MaterialTheme.colorScheme.onSurface
+    val placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+
+    Box(modifier = modifier.padding(top = 8.dp)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            color = sheetBg,
+            border = BorderStroke(1.2.dp, borderColor)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        color = placeholderColor,
+                        fontSize = 14.sp,
+                        maxLines = 1
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = textColor,
+                        fontSize = 15.sp
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        // Always-floating blue label sitting neatly on the top border
+        Text(
+            text = label,
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(x = 12.dp, y = (-8).dp)
+                .background(sheetBg)
+                .padding(horizontal = 4.dp)
+        )
     }
 }

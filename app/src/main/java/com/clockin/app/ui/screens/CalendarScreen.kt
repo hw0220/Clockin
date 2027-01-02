@@ -140,7 +140,7 @@ private fun dayCategoryBlocks(
     if (others.isNotEmpty()) {
         return others.take(4)
     }
-    return if (AttendanceSalaryCalculator.isFullStandardShift(eval, standardHours)) {
+    return if (AttendanceSalaryCalculator.isPureNormalAttendance(eval, standardHours)) {
         listOf(CalendarFilterStatus.NORMAL)
     } else {
         emptyList()
@@ -239,12 +239,13 @@ fun CalendarScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Capsule "今天" button (unified 34.dp height, clipped to pill)
+                // Capsule "今天" button (unified 56.dp x 34.dp, clipped to pill)
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                     modifier = Modifier
+                        .width(56.dp)
                         .height(34.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .clickable {
@@ -254,7 +255,7 @@ fun CalendarScreen(
                         }
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 14.dp),
+                        modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

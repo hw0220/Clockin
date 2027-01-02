@@ -307,6 +307,22 @@ object AttendanceSalaryCalculator {
         return eval.regularWorkHours >= target - 1e-4
     }
 
+    /**
+     * 严格「正常」判定：标准班上满 8 小时（或配置的 dailyStandardHours），
+     * 且无加班、无迟到、无早退、无请假/休假、无漏卡。
+     */
+    fun isPureNormalAttendance(eval: EvaluatedAttendance, standardHours: Double = 8.0): Boolean {
+        if (!isFullStandardShift(eval, standardHours)) return false
+        val hasOvertime = eval.overtimeHours > 0.0 || eval.status == DayStatus.OVERTIME
+        val hasLateOrEarly = eval.lateMinutes > 0 || eval.earlyLeaveMinutes > 0 ||
+            eval.status == DayStatus.LATE || eval.status == DayStatus.EARLY_LEAVE
+        val hasLeave = eval.leaveHours > 0.0 || eval.status == DayStatus.LEAVE ||
+            eval.record.recordType == RecordType.PAID_LEAVE || eval.record.recordType == RecordType.UNPAID_LEAVE
+        val hasMissing = eval.status == DayStatus.MISSING
+        val isRestOrFuture = eval.status == DayStatus.REST || eval.status == DayStatus.FUTURE
+        return !hasOvertime && !hasLateOrEarly && !hasLeave && !hasMissing && !isRestOrFuture
+    }
+
     fun calculatePeriodStats(
         periodLabel: String,
         startDate: LocalDate,
@@ -333,7 +349,7 @@ object AttendanceSalaryCalculator {
             it.record.recordType == RecordType.WORK &&
                 (it.record.clockInTime != null || it.record.clockOutTime != null)
         }
-        val normalDays = evaluated.count { isFullStandardShift(it, salary.dailyStandardHours) }
+        val normalDays = evaluated.count { isPureNormalAttendance(it, salary.dailyStandardHours) }
         val lateCount = evaluated.count { it.lateMinutes > 0 || it.status == DayStatus.LATE }
         val earlyCount = evaluated.count { it.earlyLeaveMinutes > 0 || it.status == DayStatus.EARLY_LEAVE }
         val totalLateMins = evaluated.sumOf { it.lateMinutes }
