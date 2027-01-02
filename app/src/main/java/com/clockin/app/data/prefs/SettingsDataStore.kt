@@ -66,6 +66,7 @@ class SettingsDataStore(private val context: Context) {
 
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HIDE_SALARY = booleanPreferencesKey("hide_salary")
+        val HIDE_SALARY_MIGRATED_V145 = booleanPreferencesKey("hide_salary_migrated_v145")
         val ANNUAL_LEAVE = doublePreferencesKey("annual_leave")
         val COMP_LEAVE = doublePreferencesKey("comp_leave")
     }
@@ -136,6 +137,7 @@ class SettingsDataStore(private val context: Context) {
     suspend fun toggleHideSalary(hidden: Boolean) {
         context.clockInDataStore.edit { p ->
             p[Keys.HIDE_SALARY] = hidden
+            p[Keys.HIDE_SALARY_MIGRATED_V145] = true
         }
     }
 
@@ -228,7 +230,11 @@ class SettingsDataStore(private val context: Context) {
                 hapticFeedbackEnabled = p[Keys.HAPTIC] ?: true
             ),
             themeMode = theme,
-            hideSalaryAmount = p[Keys.HIDE_SALARY] ?: false,
+            hideSalaryAmount = if (p[Keys.HIDE_SALARY_MIGRATED_V145] == true) {
+                p[Keys.HIDE_SALARY] ?: true
+            } else {
+                true
+            },
             annualLeaveBalanceDays = p[Keys.ANNUAL_LEAVE] ?: 5.0,
             compLeaveBalanceDays = p[Keys.COMP_LEAVE] ?: 1.5
         )

@@ -14,7 +14,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,7 +98,8 @@ internal fun FourDigitTimeField(
     onDigitsChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "如 0900",
-    allowBlank: Boolean = false
+    allowBlank: Boolean = false,
+    colors: TextFieldColors = OutlinedTextFieldDefaults.colors()
 ) {
     val isInvalid = when {
         digits.isEmpty() -> !allowBlank
@@ -112,6 +115,7 @@ internal fun FourDigitTimeField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         singleLine = true,
         isError = isInvalid,
+        colors = colors,
         modifier = modifier
     )
 }

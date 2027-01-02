@@ -181,10 +181,12 @@ fun ClockInAppRoot(
                     )
 
                     AppTab.STATS -> StatsScreen(
+                        selectedMonth = uiState.selectedMonth,
                         period = uiState.statsPeriod,
                         summary = uiState.periodStatsSummary,
                         salaryEstimate = uiState.periodSalaryEstimate,
                         settings = uiState.settings,
+                        onMonthChange = { viewModel.setSelectedMonth(it) },
                         onPeriodChange = { viewModel.setStatsPeriod(it) },
                         onToggleHideSalary = { viewModel.toggleHideSalary() },
                         onOpenSalaryConfig = { showSalarySheet = true },
@@ -232,6 +234,7 @@ fun ClockInAppRoot(
             QuickLogBottomSheet(
                 targetDate = date,
                 existingRecord = uiState.allRecordsMap[date],
+                ignore51Enabled = uiState.settings.salary.useCustomOvertimeRate,
                 onDismiss = { editingDate = null },
                 onSave = { rec ->
                     viewModel.saveRecord(rec)

@@ -2,9 +2,9 @@
 <resources>
     <string name="app_name">考勤打卡</string>
     <string name="widget_4x2_label">考勤打卡 · 4×2 全功能卡</string>
-    <string name="widget_2x1_label">考勤打卡 · 2×1 一键胶囊</string>
+    <string name="widget_2x1_label">考勤打卡 · 2×1 极简卡</string>
     <string name="widget_2x2_label">考勤打卡 · 2×2 极速磁贴</string>
     <string name="widget_4x2_desc">免开APP一键上下班打卡，实时查看今日工时与本月加班费</string>
-    <string name="widget_2x1_desc">超紧凑单行一键打卡胶囊小组件</string>
+    <string name="widget_2x1_desc">两行上下班打卡时间 + 右侧一键打卡小组件</string>
     <string name="widget_2x2_desc">大字号极速打卡方形桌面磁贴</string>
 </resources>

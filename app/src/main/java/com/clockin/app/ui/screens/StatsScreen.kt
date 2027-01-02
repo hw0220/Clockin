@@ -1,11 +1,13 @@
 package com.clockin.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,10 +29,12 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,8 +44,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,13 +59,16 @@ import com.clockin.app.ui.components.StatusPill
 import com.clockin.app.ui.components.formatCurrency
 import com.clockin.app.ui.theme.BrandBlue
 import com.clockin.app.ui.theme.LocalClockInColors
+import java.time.YearMonth
 
 @Composable
 fun StatsScreen(
+    selectedMonth: YearMonth,
     period: StatsPeriod,
     summary: PeriodStatsSummary,
     salaryEstimate: SalaryEstimate,
     settings: AppSettings,
+    onMonthChange: (YearMonth) -> Unit,
     onPeriodChange: (StatsPeriod) -> Unit,
     onToggleHideSalary: () -> Unit,
     onOpenSalaryConfig: () -> Unit,
@@ -73,6 +78,7 @@ fun StatsScreen(
     var selectedBarIdx by remember(summary.dailyTrend) {
         mutableIntStateOf((summary.dailyTrend.size - 1).coerceAtLeast(0))
     }
+    var showMonthPicker by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -226,7 +232,7 @@ fun StatsScreen(
                     modifier = Modifier.weight(1f)
                 )
                 SalaryBreakdownTile(
-                    label = "加班费(${AttendanceSalaryCalculator.formatDuration(salaryEstimate.totalOtHours)})",
+                    label = "加班费",
                     value = "+${formatCurrency(salaryEstimate.totalOtPay, settings.hideSalaryAmount)}",
                     valueColor = Color(0xFFFDE68A),
                     highlight = true,
@@ -243,63 +249,69 @@ fun StatsScreen(
             }
         }
 
-        // Attendance Rate Ring + Hours Card
-        ClockInCard(cornerRadius = 20.dp, contentPadding = 16.dp) {
+        // Year/Month 2-Line Display + Hours Card
+        ClockInCard(cornerRadius = 20.dp, contentPadding = 14.dp) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                val trackColor = ext.subtleSurface
-                val ringColor = MaterialTheme.colorScheme.primary
-                Box(
-                    modifier = Modifier.size(84.dp),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+                    modifier = Modifier
+                        .width(88.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showMonthPicker = true }
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val stroke = 9.dp.toPx()
-                        drawArc(
-                            color = trackColor,
-                            startAngle = 0f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                        val sweep = (summary.attendanceRatePercent.coerceIn(0.0, 100.0) / 100.0 * 360.0).toFloat()
-                        drawArc(
-                            color = ringColor,
-                            startAngle = -90f,
-                            sweepAngle = sweep,
-                            useCenter = false,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
                         Text(
-                            text = "${summary.attendanceRatePercent}%",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            text = "${selectedMonth.year}年",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                            maxLines = 1
                         )
-                        Text(text = "出勤率", fontSize = 10.sp, color = ext.textMuted)
+                        Text(
+                            text = "${selectedMonth.monthValue}月",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1
+                        )
                     }
                 }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "出勤 ${summary.attendedDays}/${summary.expectedWorkDays}天 · 均值 ${summary.averageClockInText}-${summary.averageClockOutText}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.textMuted
+                    MiniStatTile(
+                        label = "总工时",
+                        value = AttendanceSalaryCalculator.formatDuration(summary.totalWorkHours),
+                        valueColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        MiniStatTile("总工时", AttendanceSalaryCalculator.formatDuration(summary.totalWorkHours), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                        MiniStatTile("加班", AttendanceSalaryCalculator.formatDuration(summary.totalOvertimeHours), ext.violet, Modifier.weight(1f))
-                    }
+                    MiniStatTile(
+                        label = "加班",
+                        value = AttendanceSalaryCalculator.formatDuration(summary.totalOvertimeHours),
+                        valueColor = ext.violet,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
                 }
             }
         }
@@ -433,6 +445,18 @@ fun StatsScreen(
         }
         Spacer(Modifier.height(12.dp))
     }
+
+    if (showMonthPicker) {
+        YearMonthPickerDialog(
+            currentMonth = selectedMonth,
+            todayMonth = YearMonth.now(),
+            onDismiss = { showMonthPicker = false },
+            onConfirm = { ym ->
+                onMonthChange(ym)
+                showMonthPicker = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -475,10 +499,12 @@ private fun MiniStatTile(label: String, value: String, valueColor: Color, modifi
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(ext.subtleSurface)
-            .padding(vertical = 8.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Text(text = value, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(2.dp))
         Text(text = label, fontSize = 10.sp, color = ext.textMuted)
     }
 }

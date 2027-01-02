@@ -59,7 +59,7 @@ import com.clockin.app.ui.theme.LocalClockInColors
 
 enum class WidgetSizeOption(val title: String, val subtitle: String) {
     SIZE_4X2("4×2 全功能卡", "上下班状态 + 本月加班费 + 一键打卡"),
-    SIZE_2X1("2×1 极简胶囊", "超省空间单行一键打卡"),
+    SIZE_2X1("2×1 极简卡", "两行上下班时间 + 右侧一键打卡"),
     SIZE_2X2("2×2 方形磁贴", "大字号实时极速打卡")
 }
 
@@ -330,7 +330,7 @@ fun OtherScreen(
         }
 
         Text(
-            text = "考勤打卡 单机版 v1.4.4 · Kotlin + Jetpack Compose + Glance",
+            text = "考勤打卡 单机版 v1.5.0 · Kotlin + Jetpack Compose + Glance",
             style = MaterialTheme.typography.labelSmall,
             color = ext.textMuted,
             modifier = Modifier

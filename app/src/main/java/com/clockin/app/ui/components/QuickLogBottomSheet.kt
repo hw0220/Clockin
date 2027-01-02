@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -45,14 +46,32 @@ import java.time.LocalTime
 fun QuickLogBottomSheet(
     targetDate: LocalDate,
     existingRecord: AttendanceRecord?,
+    ignore51Enabled: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (AttendanceRecord) -> Unit,
     onDelete: ((LocalDate) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val unifiedFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        unfocusedLabelColor = MaterialTheme.colorScheme.primary
+    )
+    val visibleRecordTypes = if (ignore51Enabled) {
+        listOf(RecordType.WORK)
+    } else {
+        RecordType.entries
+    }
+    val visibleOvertimeRates = if (ignore51Enabled) {
+        listOf(OvertimeRateType.NONE)
+    } else {
+        OvertimeRateType.entries
+    }
 
-    var recordType by remember(existingRecord) {
-        mutableStateOf(existingRecord?.recordType ?: RecordType.WORK)
+    var recordType by remember(existingRecord, ignore51Enabled) {
+        val initial = existingRecord?.recordType ?: RecordType.WORK
+        mutableStateOf(if (ignore51Enabled) RecordType.WORK else initial)
     }
     var inTimeDigits by remember(existingRecord) {
         mutableStateOf(existingRecord?.clockInTime?.toFourDigits() ?: "0900")
@@ -81,8 +100,9 @@ fun QuickLogBottomSheet(
             }
         )
     }
-    var overtimeRateType by remember(existingRecord) {
-        mutableStateOf(existingRecord?.overtimeRateType ?: OvertimeRateType.NONE)
+    var overtimeRateType by remember(existingRecord, ignore51Enabled) {
+        val initial = existingRecord?.overtimeRateType ?: OvertimeRateType.NONE
+        mutableStateOf(if (ignore51Enabled) OvertimeRateType.NONE else initial)
     }
     var note by remember(existingRecord) {
         mutableStateOf(existingRecord?.note ?: "")
@@ -133,7 +153,7 @@ fun QuickLogBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    RecordType.entries.forEach { type ->
+                    visibleRecordTypes.forEach { type ->
                         FilterChip(
                             selected = recordType == type,
                             onClick = {
@@ -164,6 +184,7 @@ fun QuickLogBottomSheet(
                     placeholder = { Text("如 8 或 4") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = unifiedFieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -180,6 +201,7 @@ fun QuickLogBottomSheet(
                         onDigitsChange = { inTimeDigits = it },
                         placeholder = "如 0856",
                         allowBlank = true,
+                        colors = unifiedFieldColors,
                         modifier = Modifier.weight(1f)
                     )
                     FourDigitTimeField(
@@ -188,6 +210,7 @@ fun QuickLogBottomSheet(
                         onDigitsChange = { outTimeDigits = it },
                         placeholder = "如 2107",
                         allowBlank = true,
+                        colors = unifiedFieldColors,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -199,7 +222,7 @@ fun QuickLogBottomSheet(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        OvertimeRateType.entries.forEach { rate ->
+                        visibleOvertimeRates.forEach { rate ->
                             val label = if (rate == OvertimeRateType.NONE) {
                                 "自动/无"
                             } else {
@@ -219,6 +242,7 @@ fun QuickLogBottomSheet(
                         label = { Text("手动加班小时数（可选，如 2.5）") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        colors = unifiedFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -229,6 +253,7 @@ fun QuickLogBottomSheet(
                         placeholder = { Text("留空表示无请假") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        colors = unifiedFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -240,6 +265,7 @@ fun QuickLogBottomSheet(
                 label = { Text("备注说明（可选）") },
                 placeholder = { Text("例如：版本上线加班 / 带薪年假 / 漏打卡补录") },
                 singleLine = true,
+                colors = unifiedFieldColors,
                 modifier = Modifier.fillMaxWidth()
             )
 

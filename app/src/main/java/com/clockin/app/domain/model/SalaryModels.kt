@@ -215,7 +215,7 @@ data class AppSettings(
     val salary: SalaryConfig = SalaryConfig(),
     val reminder: ReminderConfig = ReminderConfig(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val hideSalaryAmount: Boolean = false,
+    val hideSalaryAmount: Boolean = true,
     val annualLeaveBalanceDays: Double = 5.0,
     val compLeaveBalanceDays: Double = 1.5
 )
