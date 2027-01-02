@@ -239,31 +239,39 @@ fun CalendarScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Capsule "今天" button
+                // Capsule "今天" button (unified 34.dp height, clipped to pill)
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier.clickable {
-                        selectedStatuses = emptySet()
-                        onMonthChange(YearMonth.from(today))
-                        onSelectDate(today)
-                    }
+                    modifier = Modifier
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable {
+                            selectedStatuses = emptySet()
+                            onMonthChange(YearMonth.from(today))
+                            onSelectDate(today)
+                        }
                 ) {
-                    Text(
-                        text = "今天",
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                    )
+                    Box(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "今天",
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
-                // Clickable Year-Month Selector Capsule
+                // Clickable Year-Month Selector Capsule (unified 34.dp height)
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, ext.cardBorder)
+                    border = BorderStroke(1.dp, ext.cardBorder),
+                    modifier = Modifier.height(34.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -280,7 +288,7 @@ fun CalendarScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable { showMonthPicker = true }
-                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = "${selectedMonth.year}年${selectedMonth.monthValue}月",
@@ -500,6 +508,7 @@ fun CalendarScreen(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
+                            .clip(RoundedCornerShape(999.dp))
                             .clickable {
                                 selectedStatuses = if (active) {
                                     selectedStatuses - filter
@@ -581,10 +590,16 @@ fun CalendarScreen(
                             StatusPill(
                                 text = pill.second,
                                 fgColor = statusColor(pill.first),
-                                bgColor = statusSoftColor(pill.first)
+                                bgColor = statusSoftColor(pill.first),
+                                modifier = Modifier.height(34.dp)
                             )
                         } else {
-                            StatusPill(text = fallbackBadge, fgColor = fg, bgColor = bg)
+                            StatusPill(
+                                text = fallbackBadge,
+                                fgColor = fg,
+                                bgColor = bg,
+                                modifier = Modifier.height(34.dp)
+                            )
                         }
                     }
                 }
@@ -597,7 +612,8 @@ fun CalendarScreen(
                             StatusPill(
                                 text = label,
                                 fgColor = statusColor(cat),
-                                bgColor = statusSoftColor(cat)
+                                bgColor = statusSoftColor(cat),
+                                modifier = Modifier.height(34.dp)
                             )
                         }
                     }

@@ -133,21 +133,29 @@ fun AttendanceScreen(
                             shape = RoundedCornerShape(999.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                            modifier = Modifier.clickable { onMonthChange(currentMonth) }
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { onMonthChange(currentMonth) }
                         ) {
-                            Text(
-                                text = "本月",
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
+                            Box(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "本月",
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
 
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, ext.cardBorder)
+                            border = BorderStroke(1.dp, ext.cardBorder),
+                            modifier = Modifier.height(34.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -164,7 +172,7 @@ fun AttendanceScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
                                         .clickable { showMonthPicker = true }
-                                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                                        .padding(horizontal = 6.dp, vertical = 4.dp)
                                 ) {
                                     Text(
                                         text = "${selectedMonth.year}年${selectedMonth.monthValue}月",
@@ -222,7 +230,7 @@ fun AttendanceScreen(
                     }
                 }
 
-                // 4 Filter Pills (正常 removed)
+                // 4 Filter Pills (正常 removed, clipped to pill shape without square corners)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -236,6 +244,8 @@ fun AttendanceScreen(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(999.dp))
                                 .clickable { activeFilter = filter },
                             shape = RoundedCornerShape(999.dp),
                             color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
@@ -245,7 +255,7 @@ fun AttendanceScreen(
                             )
                         ) {
                             Box(
-                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
+                                modifier = Modifier.padding(horizontal = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -421,7 +431,12 @@ private fun CompactAttendanceRecordCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                StatusPill(text = evaluated.statusBadge, fgColor = badgeFg, bgColor = badgeBg)
+                StatusPill(
+                    text = evaluated.statusBadge,
+                    fgColor = badgeFg,
+                    bgColor = badgeBg,
+                    modifier = Modifier.height(34.dp)
+                )
                 Icon(
                     imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                     contentDescription = if (expanded) "收起" else "展开",
