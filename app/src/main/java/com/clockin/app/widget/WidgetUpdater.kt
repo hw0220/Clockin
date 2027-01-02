@@ -3,16 +3,39 @@ package com.clockin.app.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.appwidget.updateAll
 import com.clockin.app.ui.screens.WidgetSizeOption
 
 object WidgetUpdater {
 
+    private val SYNC_TS_KEY = longPreferencesKey("widget_sync_ts")
+
+    private suspend fun <T : GlanceAppWidget> forceRefresh(appCtx: Context, widget: T) {
+        runCatching {
+            val manager = GlanceAppWidgetManager(appCtx)
+            val ids = manager.getGlanceIds(widget::class.java)
+            val now = System.currentTimeMillis()
+            ids.forEach { glanceId ->
+                updateAppWidgetState(appCtx, glanceId) { prefs ->
+                    prefs[SYNC_TS_KEY] = now
+                }
+                widget.update(appCtx, glanceId)
+            }
+            if (ids.isEmpty()) {
+                widget.updateAll(appCtx)
+            }
+        }
+    }
+
     suspend fun updateAllWidgets(context: Context) {
         val appCtx = context.applicationContext
-        runCatching { ClockInWidget4x2().updateAll(appCtx) }
-        runCatching { ClockInWidget2x1().updateAll(appCtx) }
-        runCatching { ClockInWidget2x2().updateAll(appCtx) }
+        forceRefresh(appCtx, ClockInWidget4x2())
+        forceRefresh(appCtx, ClockInWidget2x1())
+        forceRefresh(appCtx, ClockInWidget2x2())
     }
 
     fun requestPinWidget(context: Context, option: WidgetSizeOption): Boolean {

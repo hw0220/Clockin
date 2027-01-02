@@ -1,6 +1,8 @@
 package com.clockin.app.widget
 
 import android.content.Context
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,19 +35,22 @@ class ClockInWidget2x2 : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as ClockInApplication
-        val todayRec = app.repository.getRecordOnce(LocalDate.now())
-        val hasIn = todayRec?.clockInTime != null
-        val hasOut = todayRec?.clockOutTime != null
-
-        val actionLabel = when {
-            !hasIn -> "一键上班打卡"
-            hasOut -> "今日已打卡"
-            else -> "一键下班打卡"
-        }
-        val bgColor = if (hasOut) Color(0xFF059669) else Color(0xFF2563EB)
-        val displayTime = (todayRec?.clockOutTime ?: todayRec?.clockInTime ?: LocalTime.now()).formatHm()
+        val today = LocalDate.now()
+        val initialRec = app.repository.getRecordOnce(today)
 
         provideContent {
+            val todayRec by app.repository.observeDate(today).collectAsState(initial = initialRec)
+            val hasIn = todayRec?.clockInTime != null
+            val hasOut = todayRec?.clockOutTime != null
+
+            val actionLabel = when {
+                !hasIn -> "一键上班打卡"
+                hasOut -> "今日已打卡"
+                else -> "一键下班打卡"
+            }
+            val bgColor = if (hasOut) Color(0xFF059669) else Color(0xFF2563EB)
+            val displayTime = (todayRec?.clockOutTime ?: todayRec?.clockInTime ?: LocalTime.now()).formatHm()
+
             GlanceTheme {
                 Column(
                     modifier = GlanceModifier

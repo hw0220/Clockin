@@ -2,6 +2,8 @@ package com.clockin.app.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,27 +47,33 @@ class ClockInWidget4x2 : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as ClockInApplication
         val today = LocalDate.now()
-        val settings = app.repository.getSettingsOnce()
-        val todayRec = app.repository.getRecordOnce(today)
-        val monthRecords = app.repository.getMonthRecordsOnce(YearMonth.from(today))
-        val evaluatedMonth = monthRecords.map {
-            AttendanceSalaryCalculator.evaluateRecord(it, settings.shift, settings.salary, today)
-        }
-        val monthSalary = AttendanceSalaryCalculator.calculateSalaryEstimate(1, evaluatedMonth, settings.salary)
-
-        val hasIn = todayRec?.clockInTime != null
-        val hasOut = todayRec?.clockOutTime != null
-        val buttonLabel = when {
-            !hasIn -> "上班打卡"
-            hasOut -> "已打卡"
-            else -> "下班打卡"
-        }
-        val buttonColor = when {
-            hasOut -> Color(0xFF059669)
-            else -> Color(0xFF2563EB)
-        }
+        val initialSettings = app.repository.getSettingsOnce()
+        val initialRecords = app.repository.getAllRecordsOnce()
 
         provideContent {
+            val settings by app.repository.settingsFlow.collectAsState(initial = initialSettings)
+            val allRecords by app.repository.allRecordsFlow.collectAsState(initial = initialRecords)
+
+            val ym = YearMonth.from(today)
+            val todayRec = allRecords.firstOrNull { it.date == today }
+            val monthRecords = allRecords.filter { YearMonth.from(it.date) == ym }
+            val evaluatedMonth = monthRecords.map {
+                AttendanceSalaryCalculator.evaluateRecord(it, settings.shift, settings.salary, today)
+            }
+            val monthSalary = AttendanceSalaryCalculator.calculateSalaryEstimate(1, evaluatedMonth, settings.salary)
+
+            val hasIn = todayRec?.clockInTime != null
+            val hasOut = todayRec?.clockOutTime != null
+            val buttonLabel = when {
+                !hasIn -> "上班打卡"
+                hasOut -> "已打卡"
+                else -> "下班打卡"
+            }
+            val buttonColor = when {
+                hasOut -> Color(0xFF059669)
+                else -> Color(0xFF2563EB)
+            }
+
             GlanceTheme {
                 Widget4x2Content(
                     dateLabel = "${today.chineseMonthDay()} ${today.chineseWeekday()}",
